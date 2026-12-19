@@ -25,7 +25,7 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 
 ## Next work and release gates
 
-Local Epic 0 startup instructions and required variable names are in [LOCAL-EPIC0-STAGING.md](LOCAL-EPIC0-STAGING.md). The root `.dev.vars` is ignored and contains empty credential slots until supplied locally. With those slots empty, `npm run build` and the staging claim-shape test pass, `npm run dev` serves `/epic0` with HTTP 200, and the API fails closed with HTTP 503. A successful signed-in local browser run remains to be recorded.
+Local Epic 0 startup instructions and required variable names are in [LOCAL-EPIC0-STAGING.md](LOCAL-EPIC0-STAGING.md). The root `.dev.vars` is ignored and now holds local-only development Clerk and restricted Neon staging values. `npm run build` and the staging claim-shape test passed. `npm run dev` served `/epic0` with HTTP 200; the configured API rejected an unauthenticated request with HTTP 401. In a local browser, Clerk sign-in loaded Joe's Organization as Owner with zero projects and the expected empty-workspace message. This verifies one local signed-in path, not the full authorization matrix.
 
 1. Decide the production hosting and environment layout. If Vercel is chosen, prepare local, pre-production, and production configuration without replacing the working Sites deployments first.
 2. Complete Clerk onboarding and Organization-to-workspace provisioning; verify real browser sign-in, workspace switching, account linking, and denied cross-tenant access.
