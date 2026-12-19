@@ -12,29 +12,41 @@ export type WorkspaceClaims = {
 const positiveVersion = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
+function organizationClaims(claims: Record<string, unknown>): { id: string; role: string | null } | null {
+  const compact = claims.o && typeof claims.o === "object" ? claims.o as Record<string, unknown> : null;
+  const id = typeof claims.org_id === "string" ? claims.org_id : compact?.id;
+  const role = typeof claims.org_role === "string" ? claims.org_role : compact?.rol;
+  return typeof id === "string" && id
+    ? { id, role: typeof role === "string" ? role : null }
+    : null;
+}
+
 // This only validates shape. The caller must first authenticate the JWT with Clerk.
 export function parseWorkspaceClaims(value: unknown): WorkspaceClaims | null {
   if (!value || typeof value !== "object") return null;
   const claims = value as Record<string, unknown>;
   if (typeof claims.sub !== "string" || !claims.sub) return null;
-  if (typeof claims.org_id !== "string" || !claims.org_id) return null;
+  const organization = organizationClaims(claims);
+  if (!organization) return null;
   if (typeof claims.gw_wid !== "string" || !claims.gw_wid) return null;
   if (claims.gw_wr !== "owner" && claims.gw_wr !== "admin" && claims.gw_wr !== "member") return null;
   if (!positiveVersion(claims.gw_uv) || !positiveVersion(claims.gw_mv)) return null;
-  return claims as WorkspaceClaims;
+  return { sub: claims.sub, org_id: organization.id, gw_wid: claims.gw_wid,
+    gw_wr: claims.gw_wr, gw_uv: claims.gw_uv, gw_mv: claims.gw_mv } as WorkspaceClaims;
 }
 
 
 // Staging bootstrap for a new Clerk Organization before metadata publishing is
-// implemented. Native org_id/org_role remain signed JWT claims; Postgres must
+// implemented. Native organization claims remain signed JWT claims; Postgres must
 // contain the matching active membership at authorization version 1.
 export function parseBootstrapClaims(value: unknown): WorkspaceClaims | null {
   if (!value || typeof value !== "object") return null;
   const claims = value as Record<string, unknown>;
   if (typeof claims.sub !== "string" || !claims.sub) return null;
-  if (typeof claims.org_id !== "string" || !claims.org_id) return null;
-  const role = claims.org_role === "org:admin" ? "owner" : claims.org_role === "org:member" ? "member" : null;
+  const organization = organizationClaims(claims);
+  if (!organization) return null;
+  const role = organization.role === "org:admin" ? "owner" : organization.role === "org:member" ? "member" : null;
   if (!role) return null;
-  return { sub: claims.sub, org_id: claims.org_id, gw_wid: claims.org_id,
+  return { sub: claims.sub, org_id: organization.id, gw_wid: organization.id,
     gw_wr: role, gw_uv: 1, gw_mv: 1 };
 }

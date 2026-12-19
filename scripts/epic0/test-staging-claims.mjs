@@ -9,4 +9,9 @@ const bootstrap={sub:'user_test',org_id:'org_test',org_role:'org:admin',sid:'ses
 assert.deepEqual(parseBootstrapClaims(bootstrap),{sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
 assert.deepEqual(parseBootstrapClaims({...bootstrap,gw_wr:'unprovisioned'}),{sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
 assert.equal(parseBootstrapClaims({...bootstrap,org_role:'org:unknown'}),null);
+const compact={sub:'user_test',o:{id:'org_test',rol:'org:admin'}};
+assert.deepEqual(parseBootstrapClaims(compact),{sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
+assert.deepEqual(parseWorkspaceClaims({...compact,gw_wid:'workspace_test',gw_wr:'owner',gw_uv:2,gw_mv:3}),
+  {sub:'user_test',org_id:'org_test',gw_wid:'workspace_test',gw_wr:'owner',gw_uv:2,gw_mv:3});
+assert.equal(parseBootstrapClaims({...compact,o:{id:'org_test'}}),null);
 console.log('Staging claim shape and initial organization bootstrap checks passed. JWT authenticity is checked by Clerk first.');
