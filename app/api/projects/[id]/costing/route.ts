@@ -1,0 +1,54 @@
+import { env } from "cloudflare:workers";
+import { getWorkspaceUser, sameOrigin } from "../../../../../lib/app-auth";
+import { canProject, getProjectAccess } from "../../../../../lib/project-access";
+
+type Context = { params: Promise<{ id: string }> };
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+const categories = new Set(["Renovation", "Acquisition", "Holding", "Selling", "Other"]);
+
+export async function GET(_request: Request, { params }: Context) {
+  const user = await getWorkspaceUser();
+  if (!user) return json({ error: "Sign in required." }, 401);
+  const { id } = await params;
+  const access = await getProjectAccess(user, id);
+  if (!access || !canProject(access, "view_costing")) return json({ error: "Project costing is unavailable." }, 403);
+  const items = await env.DB!.prepare("SELECT id, category, description, quantity, unit_cost, created_at, updated_at FROM project_cost_items WHERE property_id = ? ORDER BY category, created_at")
+    .bind(id).all();
+  return json({ items: items.results });
+}
+
+export async function POST(request: Request, { params }: Context) {
+  const user = await getWorkspaceUser();
+  if (!user) return json({ error: "Sign in required." }, 401);
+  if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
+  const { id } = await params;
+  const access = await getProjectAccess(user, id);
+  if (!access || !canProject(access, "edit_costing")) return json({ error: "Costing editing access required." }, 403);
+  let body: Record<string, unknown>;
+  try { body = await request.json() as Record<string, unknown>; } catch { return json({ error: "Invalid request body." }, 400); }
+  const action = body.action;
+  const itemId = typeof body.itemId === "string" ? body.itemId.slice(0, 128) : "";
+  const db = env.DB!;
+  if (action === "delete") {
+    if (!itemId) return json({ error: "Cost item ID required." }, 400);
+    const result = await db.prepare("DELETE FROM project_cost_items WHERE id = ? AND property_id = ?").bind(itemId, id).run();
+    return result.meta.changes ? json({ ok: true }) : json({ error: "Cost item not found." }, 404);
+  }
+  if (action !== "create" && action !== "update") return json({ error: "Unknown costing action." }, 400);
+  const category = typeof body.category === "string" ? body.category : "";
+  const description = typeof body.description === "string" ? body.description.trim().slice(0, 240) : "";
+  const quantity = Number(body.quantity);
+  const unitCost = Number(body.unitCost);
+  if (!categories.has(category) || !description || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000 || !Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1_000_000_000) return json({ error: "Enter a category, description, quantity, and unit cost." }, 400);
+  const now = new Date().toISOString();
+  if (action === "create") {
+    const newId = crypto.randomUUID();
+    await db.prepare("INSERT INTO project_cost_items (id, property_id, category, description, quantity, unit_cost, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(newId, id, category, description, quantity, Math.round(unitCost), now, now).run();
+    return json({ ok: true, id: newId });
+  }
+  if (!itemId) return json({ error: "Cost item ID required." }, 400);
+  const result = await db.prepare("UPDATE project_cost_items SET category = ?, description = ?, quantity = ?, unit_cost = ?, updated_at = ? WHERE id = ? AND property_id = ?")
+    .bind(category, description, quantity, Math.round(unitCost), now, itemId, id).run();
+  return result.meta.changes ? json({ ok: true }) : json({ error: "Cost item not found." }, 404);
+}
