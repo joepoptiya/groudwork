@@ -11,6 +11,10 @@ assert.deepEqual(parseBootstrapClaims({...bootstrap,gw_wr:'unprovisioned'}),{sub
 assert.equal(parseBootstrapClaims({...bootstrap,org_role:'org:unknown'}),null);
 const compact={sub:'user_test',o:{id:'org_test',rol:'org:admin'}};
 assert.deepEqual(parseBootstrapClaims(compact),{sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
+assert.deepEqual(parseBootstrapClaims({sub:'user_test',o:{id:'org_test',rol:'admin'}}),
+  {sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
+assert.deepEqual(parseBootstrapClaims({sub:'user_test',o:{id:'org_test',rol:'member'}}),
+  {sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'member',gw_uv:1,gw_mv:1});
 assert.deepEqual(parseWorkspaceClaims({...compact,gw_wid:'workspace_test',gw_wr:'owner',gw_uv:2,gw_mv:3}),
   {sub:'user_test',org_id:'org_test',gw_wid:'workspace_test',gw_wr:'owner',gw_uv:2,gw_mv:3});
 assert.equal(parseBootstrapClaims({...compact,o:{id:'org_test'}}),null);

@@ -45,7 +45,9 @@ export function parseBootstrapClaims(value: unknown): WorkspaceClaims | null {
   if (typeof claims.sub !== "string" || !claims.sub) return null;
   const organization = organizationClaims(claims);
   if (!organization) return null;
-  const role = organization.role === "org:admin" ? "owner" : organization.role === "org:member" ? "member" : null;
+  // Clerk's compact v2 `o.rol` omits the `org:` prefix used by v1 `org_role`.
+  const role = organization.role === "org:admin" || organization.role === "admin" ? "owner"
+    : organization.role === "org:member" || organization.role === "member" ? "member" : null;
   if (!role) return null;
   return { sub: claims.sub, org_id: organization.id, gw_wid: organization.id,
     gw_wr: role, gw_uv: 1, gw_mv: 1 };
