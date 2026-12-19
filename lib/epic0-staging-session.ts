@@ -17,6 +17,8 @@ function reply(body: Record<string, unknown>, status: number): Response {
 
 export async function readStagingWorkspace(request: Request, config: StagingConfig): Promise<Response> {
   let claims: WorkspaceClaims;
+  let bootstrapName = "New workspace";
+  let shouldProvision = false;
   const authorization = request.headers.get("Authorization");
   const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : null;
   if (!token) return reply({ error: "Sign in with Clerk." }, 401);
@@ -25,7 +27,9 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       jwtKey: config.jwtKey,
       authorizedParties: [config.origin],
     });
-    const parsed = verified.sid ? parseWorkspaceClaims(verified) ?? parseBootstrapClaims(verified) : null;
+    const published = verified.sid ? parseWorkspaceClaims(verified) : null;
+    const bootstrap = verified.sid ? parseBootstrapClaims(verified) : null;
+    const parsed = published ?? bootstrap;
     if (!parsed) {
       const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
       const hasOrg = typeof verified.org_id === "string" || typeof compact?.id === "string";
@@ -41,6 +45,11 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       return reply({ error }, 403);
     }
     claims = parsed;
+    shouldProvision = !published && bootstrap?.gw_wr === "owner";
+    const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
+    const slug = typeof verified.org_slug === "string" ? verified.org_slug
+      : typeof compact?.slg === "string" ? compact.slg : null;
+    if (slug) bootstrapName = slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
   } catch (error) {
     const details = error && typeof error === "object" ? error as { name?: unknown; reason?: unknown; code?: unknown; message?: unknown } : {};
     const message = typeof details.message === "string" && !/eyJ|Bearer|-----BEGIN/i.test(details.message)
@@ -51,7 +60,14 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
 
   try {
     const sql = neon(config.databaseUrl);
-    const [_, roleRows, principalRows, projectRows] = await sql.transaction([
+    const roleRows = await sql`SELECT current_user AS db_role, rolbypassrls AS bypass_rls
+          FROM pg_roles WHERE rolname = current_user`;
+    const dbRole = roleRows[0] as { db_role?: unknown; bypass_rls?: unknown } | undefined;
+    if (dbRole?.db_role !== config.databaseRole || dbRole.bypass_rls !== false) {
+      return reply({ error: "Staging database role is misconfigured." }, 503);
+    }
+
+    if (shouldProvision) await sql.transaction([
       sql`SELECT
         set_config('request.jwt.claim.sub', ${claims.sub}, true),
         set_config('request.jwt.claim.org_id', ${claims.org_id}, true),
@@ -59,8 +75,17 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
         set_config('request.jwt.claim.gw_wr', ${claims.gw_wr}, true),
         set_config('request.jwt.claim.gw_uv', ${String(claims.gw_uv)}, true),
         set_config('request.jwt.claim.gw_mv', ${String(claims.gw_mv)}, true)`,
-      sql`SELECT current_user AS db_role, rolbypassrls AS bypass_rls
-          FROM pg_roles WHERE rolname = current_user`,
+      sql`SELECT public.gw_bootstrap_clerk_workspace(${bootstrapName}) AS created`,
+    ]);
+
+    const [_, principalRows, projectRows] = await sql.transaction([
+      sql`SELECT
+        set_config('request.jwt.claim.sub', ${claims.sub}, true),
+        set_config('request.jwt.claim.org_id', ${claims.org_id}, true),
+        set_config('request.jwt.claim.gw_wid', ${claims.gw_wid}, true),
+        set_config('request.jwt.claim.gw_wr', ${claims.gw_wr}, true),
+        set_config('request.jwt.claim.gw_uv', ${String(claims.gw_uv)}, true),
+        set_config('request.jwt.claim.gw_mv', ${String(claims.gw_mv)}, true)`,
       sql`SELECT u.id AS user_id, u.clerk_user_id, u.authz_version AS user_version,
                  u.is_system_admin, w.id AS workspace_id, w.name AS workspace_name, w.clerk_org_id,
                  m.role, m.status, m.authz_version AS member_version
@@ -72,11 +97,6 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       sql`SELECT p.id, p.address, p.city, p.state, p.stage, p.updated_at
           FROM properties p ORDER BY p.updated_at DESC LIMIT 50`,
     ], { readOnly: true });
-
-    const dbRole = roleRows[0] as { db_role?: unknown; bypass_rls?: unknown } | undefined;
-    if (dbRole?.db_role !== config.databaseRole || dbRole.bypass_rls !== false) {
-      return reply({ error: "Staging database role is misconfigured." }, 503);
-    }
 
     const row = principalRows[0] as Record<string, unknown> | undefined;
     if (!row) return reply({ error: "Workspace access is unavailable." }, 403);

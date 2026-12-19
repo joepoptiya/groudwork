@@ -29,6 +29,13 @@
       "when": 1797661000000,
       "tag": "0003_project_read_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797662000000,
+      "tag": "0004_clerk_workspace_bootstrap",
+      "breakpoints": true
     }
   ]
 }
