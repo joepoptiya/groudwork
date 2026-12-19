@@ -1,6 +1,6 @@
 "use client";
 
-import { ClerkProvider, OrganizationSwitcher, SignIn, useAuth } from "@clerk/react";
+import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, useAuth } from "@clerk/react";
 import { useEffect, useState } from "react";
 
 type Project = { id: string; address: string; city: string; state: string; stage: string };
@@ -46,9 +46,13 @@ function StagingWorkspace() {
 
 function StagingContent() {
   const { isLoaded, isSignedIn } = useAuth();
+  const [mode, setMode] = useState<"login" | "signup">("login");
   if (!isLoaded) return <main className="auth-page"><div className="auth-card"><p role="status">Loading sign-in…</p></div></main>;
   return <main className="auth-page">{isSignedIn ? <StagingWorkspace /> :
-    <div className="auth-card"><h1>Groundwork staging sign-in</h1><SignIn routing="hash" forceRedirectUrl="/epic0" /></div>}
+    <div className="auth-card"><h1>Groundwork staging</h1>
+      {mode === "login" ? <SignIn routing="hash" forceRedirectUrl="/epic0" /> : <SignUp routing="hash" forceRedirectUrl="/epic0" />}
+      <p><button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}>{mode === "login" ? "Create a test account" : "Sign in"}</button></p>
+    </div>}
   </main>;
 }
 

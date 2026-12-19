@@ -1,6 +1,6 @@
 # Epic 0 — architecture and migration foundation
 
-Status: **Neon staging schema and RLS installed; Clerk runtime proof and app data migration pending**. The published Groundwork Site and D1 database have not changed.
+Status: **Private Clerk/Neon staging Site deployed; signed-in tenant proof and app data migration pending**. The published Groundwork Site and D1 database have not changed.
 
 ## Decisions recorded
 
@@ -84,7 +84,7 @@ No production data write, audience change, or deployment has occurred in Epic 0 
 ## Service setup needed for the connected proof
 
 - The Neon project and staging branch are ready. The staging runtime must use a separate NOBYPASSRLS login granted `groundwork_app`, never the schema owner. Keep its connection string in secret storage. Every request must set the verified Clerk claim values within the same transaction as its data queries; pooled connections must not use session-persistent claim settings.
-- Create a dedicated Groundwork **development** application in Clerk. The isolated probe expects `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_JWT_KEY`, and an exact `APP_ORIGIN`. Put development values in the existing untracked `.dev.vars` for local testing; keep production values in hosted secret storage. Do not add keys to Git or this planning document.
+- The dedicated Groundwork Clerk development application is connected. The staging read route uses `CLERK_PUBLISHABLE_KEY`, the public PEM `CLERK_JWT_KEY`, an exact `APP_ORIGIN`, and the restricted `DATABASE_URL`. Its isolated older bundle probe still mentions `CLERK_SECRET_KEY`; the deployed read route does not require that secret. Keep credentials in hosted secret storage, never Git.
 - After the staging URL is known, allow that origin in Clerk and test a real browser session. The package bundle check alone does not prove session behavior.
 
 ## Runtime role provisioning rule
@@ -99,3 +99,11 @@ GRANT groundwork_app TO <runtime_role>;
 ```
 
 The live staging login is `groundwork_runtime_staging`; the direct and default grants above were removed on `epic-0-staging`. Future migrations must enable RLS and add a deliberate policy before granting table access. The runtime role has no direct grant on integration secret tables and no column grant for legacy password hashes or financial property fields. The migration test compares the count of all public tables to RLS-enabled tables so a new unprotected table fails the gate.
+
+## First Clerk/Neon staging slice
+
+- Private Site: `Groundwork Epic 0 Staging` (`appgprj_6b2653a1b390819186f7dfb3ad9aaff3`), [staging sign-in](https://groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0). Its source is a separate checkout of the current Groundwork code; the published D1 Site is unchanged.
+- `EPIC0_STAGING_ENABLED=1` gates `/epic0` and `/api/epic0/session`. Clerk's public verification key, publishable key, exact origin, and a secret Neon URL for `groundwork_runtime_staging` are configured only on this private Site.
+- The API verifies the Clerk session and active Organization, then sets claims with transaction-local `set_config` in one read-only Neon transaction. It checks the database role and the current Postgres authorization versions before returning basic project rows. It never uses the D1 session.
+- TypeScript and the Sites build passed. The project-claim parser and RLS isolation tests passed. A read-only Neon transaction confirmed that transaction-local settings reach subsequent queries.
+- The Clerk development application currently has zero users and no test Organization linked to Postgres. A real signed-in request, organization switching, and revocation are the next acceptance checks. The staging page provides sign-in and test-account sign-up, but onboarding/Clerk-to-Neon provisioning is not implemented yet.
