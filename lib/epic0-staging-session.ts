@@ -1,12 +1,11 @@
 // Staging-only Clerk -> Neon proof. Do not use the D1 session or owner DB role.
-import { createClerkClient } from "@clerk/backend";
+import { verifyToken } from "@clerk/backend";
 import { neon } from "@neondatabase/serverless";
 import { verifiedWorkspacePrincipal, type WorkspaceRole } from "./rbac-claims";
 import { parseWorkspaceClaims, type WorkspaceClaims } from "./epic0-claim-shape";
 
 type StagingConfig = {
   origin: string;
-  publishableKey: string;
   jwtKey: string;
   databaseUrl: string;
   databaseRole: string;
@@ -18,22 +17,22 @@ function reply(body: Record<string, unknown>, status: number): Response {
 
 export async function readStagingWorkspace(request: Request, config: StagingConfig): Promise<Response> {
   let claims: WorkspaceClaims;
+  const authorization = request.headers.get("Authorization");
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : null;
+  if (!token) return reply({ error: "Sign in with Clerk." }, 401);
   try {
-    const clerk = createClerkClient({ publishableKey: config.publishableKey });
-    const state = await clerk.authenticateRequest(request, {
-      authorizedParties: [config.origin],
+    const verified = await verifyToken(token, {
       jwtKey: config.jwtKey,
+      authorizedParties: [config.origin],
     });
-    if (!state.isAuthenticated) return reply({ error: "Sign in with Clerk." }, 401);
-    const auth = state.toAuth();
-    const parsed = auth.sessionId ? parseWorkspaceClaims(auth.sessionClaims) : null;
+    const parsed = verified.sid ? parseWorkspaceClaims(verified) : null;
     if (!parsed) return reply({ error: "Choose an active workspace." }, 403);
     claims = parsed;
   } catch (error) {
     const details = error && typeof error === "object" ? error as { name?: unknown; reason?: unknown; code?: unknown; message?: unknown } : {};
     const message = typeof details.message === "string" && !/eyJ|Bearer|-----BEGIN/i.test(details.message)
       ? details.message.slice(0, 160) : "redacted";
-    console.error("Staging Clerk verification exception", { name: details.name, reason: details.reason, code: details.code, message });
+    console.error("Staging Clerk token verification failed", { name: details.name, reason: details.reason, code: details.code, message });
     return reply({ error: "Could not verify the session." }, 401);
   }
 
