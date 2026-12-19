@@ -1,6 +1,6 @@
 # Epic 0 — architecture and migration foundation
 
-Status: **Private Clerk/Neon staging Site deployed; signed-in tenant proof and app data migration pending**. The published Groundwork Site and D1 database have not changed.
+Status: **Private Clerk/Neon staging Site deployed; the user has loaded a signed-in empty workspace; full authorization checks and app data migration remain pending**. The published Groundwork CRM still uses D1 and custom authentication. See `PROJECT-STATUS.md` for the current handoff.
 
 ## Decisions recorded
 
@@ -31,7 +31,7 @@ The query conversion is material: 25 modules use D1, 20 calls rely on D1 batches
 - `drizzle.pg.config.ts` and `drizzle-postgres/`: generated PostgreSQL migration, separate from live D1 migrations. An audit trigger rejects updates and deletes.
 - `scripts/epic0/verify-schema-mirror.py`: confirms every current D1 column has a Postgres destination.
 - `scripts/epic0/test-postgres-migration.mjs`: applies all migrations to in-memory Postgres and checks multi-workspace membership, 64-bit money, Clerk Organization uniqueness, authorization versions, and audit immutability.
-- `drizzle-postgres/0002_groundwork_rls.sql` and `scripts/epic0/test-rls-isolation.mjs`: enable RLS on all 19 tables, grant a restricted NOLOGIN role read access only where policies allow, and test direct-query isolation for projects and child rows. No runtime login has been granted this role yet. Writes remain denied until the Clerk-backed mutation layer is implemented and tested.
+- `drizzle-postgres/0002_groundwork_rls.sql` and `scripts/epic0/test-rls-isolation.mjs`: enable RLS on all 19 tables, grant a restricted NOLOGIN role read access only where policies allow, and test direct-query isolation for projects and child rows. The `groundwork_runtime_staging` login inherits the restricted role for the staging read path. Writes remain denied until the Clerk-backed mutation layer is implemented and tested.
 - `scripts/epic0/migrate-postgres-from-stdin.mjs`: runs migrations using a connection string passed via hidden stdin rather than a repository file or shell argument.
 - `docs/RBAC-JWT-CONTRACT.md`: claim names, role mapping, server authorization order, and revocation tests.
 - `lib/rbac-claims.ts` and `scripts/epic0/test-rbac-claims.mjs`: pure server claim checks and tests for wrong tenant, stale role, revoked membership, and platform-admin version changes. The helper must only receive claims from a Clerk-verified session.
@@ -40,11 +40,11 @@ The query conversion is material: 25 modules use D1, 20 calls rely on D1 batches
 
 ## Migration sequence
 
-1. **Create staging services.** The dedicated Neon project and isolated branch are ready. Create the Clerk development application, configure its keys only in secret storage, and establish a non-production Site or Worker for runtime validation.
+1. **Create staging services.** The dedicated Neon project, isolated branch, Clerk development application, and private staging Site are ready. Their hosted runtime values are configured in the staging Site, outside Git.
 2. **Run the Postgres migration.** The initial migration is installed on the isolated Neon staging branch. Sites' D1 migration pipeline does not run Postgres migrations.
 3. **Inventory D1.** A read-only inventory and 15 relationship checks passed on 2026-12-18. Repeat immediately before cutover. The current Sites tool exposes 25-row pages with an offset ceiling of 10,000, so a larger final dataset may require a different bulk-export method.
 4. **Copy data without changing IDs.** A rehearsal copy of all 20 current rows into the isolated Neon branch passed. Parent tables were inserted before children; encrypted settings and legacy password hashes were copied as stored. Every source column of every row matched after the copy. Repeat after a controlled write freeze and preserve a stable local-to-Clerk user ID mapping.
-5. **Prove authentication.** Verify Clerk browser sign-in, backend token validation, verified-email account linking, workspace switching, and denied access across tenants. Replace legacy password use only after account activation works.
+5. **Prove authentication.** The user reported a successful browser sign-in, Organization setup, and empty workspace load. Record automated backend token validation, verified-email account linking, workspace switching, role revocation, and denied cross-tenant access before replacing legacy password use.
 6. **Move the app data layer.** Convert parameter placeholders and SQLite-only SQL (`json_each`, `group_concat`, `INSERT OR IGNORE`); verify transaction behavior, project permissions, imports, deletion cascades, and error paths on staging.
 7. **Rehearse cutover.** Freeze writes in a controlled window, take a final export, replay it to Neon, reconcile again, then switch a staging deployment. Keep D1 intact for rollback and account for any writes made after cutover.
 8. **Product-model migration.** After the data-store and identity cutover, create explicit lead/deal/project records and map legacy rows by stage. Preserve all tasks, analysis, costing, team assignments, and property enrichment.
@@ -73,19 +73,19 @@ On 2026-12-18, a read-only paged scan of the published Site found 18 tables, 20 
 
 The 20 rows were copied through a single transaction into `epic-0-staging`, with no intermediate export file. A second read compared every original D1 column against its Neon counterpart and found zero differences. The legacy session and rate-limit rows are retained for reconciliation, but the Clerk-backed app must not authenticate with them. Neon `main` and the published Site were not changed by this copy.
 
-## Current blockers
+## Remaining blockers
 
-- The dedicated Groundwork Clerk development application and custom session claims now exist. A real browser sign-in and end-to-end JWT validation still need a staging runtime and test users. The RLS functions trust only transaction-local values set after that server verification; arbitrary SQL access to the runtime login must never be exposed.
+- A real signed-in workspace has loaded in the user's browser, but the full negative authorization, role-change, multi-user, and account-linking acceptance checks have not been recorded. The RLS functions trust only transaction-local values set after server verification; arbitrary SQL access to the runtime login must never be exposed.
 - The paged Sites read path worked for today's 20-row dataset. Before final cutover, verify table sizes remain within its pagination limit or obtain a bulk-export path, then repeat the copy after the write freeze.
-- The published Site has owner-only access; public multi-user testing requires a separate staging deployment or an explicitly planned audience change after auth guards are in place.
+- The existing CRM has restricted Site access and still uses D1 and custom authentication. Multi-user access, the full data-layer migration, and a pre-production hosting plan remain pending.
 
-No production data write, audience change, or deployment has occurred in Epic 0 so far.
+Epic 0 has deployed only to its separate private staging Site. It has not cut over or redeployed the existing Groundwork CRM.
 
 ## Service setup needed for the connected proof
 
 - The Neon project and staging branch are ready. The staging runtime must use a separate NOBYPASSRLS login granted `groundwork_app`, never the schema owner. Keep its connection string in secret storage. Every request must set the verified Clerk claim values within the same transaction as its data queries; pooled connections must not use session-persistent claim settings.
 - The dedicated Groundwork Clerk development application is connected. The staging read route uses `CLERK_PUBLISHABLE_KEY`, the public PEM `CLERK_JWT_KEY`, an exact `APP_ORIGIN`, and the restricted `DATABASE_URL`. Its isolated older bundle probe still mentions `CLERK_SECRET_KEY`; the deployed read route does not require that secret. Keep credentials in hosted secret storage, never Git.
-- After the staging URL is known, allow that origin in Clerk and test a real browser session. The package bundle check alone does not prove session behavior.
+- The staging URL is known, and the user has reported a working browser session and empty workspace. Record repeatable signed-in and denied-access tests before treating the integration as complete.
 
 ## Runtime role provisioning rule
 
@@ -102,8 +102,8 @@ The live staging login is `groundwork_runtime_staging`; the direct and default g
 
 ## First Clerk/Neon staging slice
 
-- Private Site: `Groundwork Epic 0 Staging` (`appgprj_6b2653a1b390819186f7dfb3ad9aaff3`), [staging sign-in](https://groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0). Its source is a separate checkout of the current Groundwork code; the published D1 Site is unchanged.
+- Private Site: `Groundwork Epic 0 Staging` (`appgprj_6b2653a1b390819186f7dfb3ad9aaff3`), [staging sign-in](https://groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0). Its live version 13 uses source commit `079e1adf9413776e01f7a04c7e95adc29d829042`; the active local checkout has since moved to this repository. The published D1 CRM remains a separate Site.
 - `EPIC0_STAGING_ENABLED=1` gates `/epic0` and `/api/epic0/session`. Clerk's public verification key, publishable key, exact origin, and a secret Neon URL for `groundwork_runtime_staging` are configured only on this private Site.
 - The API verifies the Clerk session and active Organization, then sets claims with transaction-local `set_config` in one read-only Neon transaction. It checks the database role and the current Postgres authorization versions before returning basic project rows. It never uses the D1 session.
 - TypeScript and the Sites build passed. The project-claim parser and RLS isolation tests passed. A read-only Neon transaction confirmed that transaction-local settings reach subsequent queries.
-- The Clerk development application currently has zero users and no test Organization linked to Postgres. A real signed-in request, organization switching, and revocation are the next acceptance checks. The staging page provides sign-in and test-account sign-up, but onboarding/Clerk-to-Neon provisioning is not implemented yet.
+- The user reported signing in with Google, creating an Organization, and loading a workspace with no projects; the page permits that empty state. These results were not independently repeated with an automated browser test. Organization switching, revocation, and complete onboarding/Clerk-to-Neon provisioning remain acceptance work.
