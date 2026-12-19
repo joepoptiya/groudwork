@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
-import { parseWorkspaceClaims } from '../../lib/epic0-claim-shape.ts';
+import { parseWorkspaceClaims, parseBootstrapClaims } from '../../lib/epic0-claim-shape.ts';
 const valid={sub:'user_test',org_id:'org_test',gw_wid:'workspace_test',gw_wr:'member',gw_uv:1,gw_mv:1};
 assert.deepEqual(parseWorkspaceClaims(valid),valid);
 for (const changed of [{org_id:undefined},{gw_wid:''},{gw_wr:'system_admin'},{gw_uv:'1'},{gw_mv:0},{sub:null}]) {
   assert.equal(parseWorkspaceClaims({...valid,...changed}),null);
 }
-console.log('Staging claim shape checks passed. JWT authenticity is checked by Clerk before this parser is used.');
+const bootstrap={sub:'user_test',org_id:'org_test',org_role:'org:admin',sid:'sess_test',gw_wid:'',gw_wr:'',gw_uv:'',gw_mv:''};
+assert.deepEqual(parseBootstrapClaims(bootstrap),{sub:'user_test',org_id:'org_test',gw_wid:'org_test',gw_wr:'owner',gw_uv:1,gw_mv:1});
+assert.equal(parseBootstrapClaims({...bootstrap,gw_wr:'owner'}),null);
+assert.equal(parseBootstrapClaims({...bootstrap,org_role:'org:unknown'}),null);
+console.log('Staging claim shape and initial organization bootstrap checks passed. JWT authenticity is checked by Clerk first.');

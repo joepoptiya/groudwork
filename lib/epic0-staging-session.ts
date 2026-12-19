@@ -2,7 +2,7 @@
 import { verifyToken } from "@clerk/backend";
 import { neon } from "@neondatabase/serverless";
 import { verifiedWorkspacePrincipal, type WorkspaceRole } from "./rbac-claims";
-import { parseWorkspaceClaims, type WorkspaceClaims } from "./epic0-claim-shape";
+import { parseWorkspaceClaims, parseBootstrapClaims, type WorkspaceClaims } from "./epic0-claim-shape";
 
 type StagingConfig = {
   origin: string;
@@ -25,7 +25,7 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       jwtKey: config.jwtKey,
       authorizedParties: [config.origin],
     });
-    const parsed = verified.sid ? parseWorkspaceClaims(verified) : null;
+    const parsed = verified.sid ? parseWorkspaceClaims(verified) ?? parseBootstrapClaims(verified) : null;
     if (!parsed) return reply({ error: "Choose an active workspace." }, 403);
     claims = parsed;
   } catch (error) {
