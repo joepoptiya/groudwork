@@ -17,7 +17,7 @@ function StagingWorkspace() {
     let active = true;
     setLoading(true);
     setError("");
-    getToken().then(token => fetch("/api/epic0/session", {
+    getToken({ organizationId: orgId, skipCache: true }).then(token => fetch("/api/epic0/session", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       cache: "no-store",
     })).then(async response => {

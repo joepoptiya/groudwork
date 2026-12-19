@@ -27,11 +27,18 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
     });
     const parsed = verified.sid ? parseWorkspaceClaims(verified) ?? parseBootstrapClaims(verified) : null;
     if (!parsed) {
+      const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
+      const hasOrg = typeof verified.org_id === "string" || typeof compact?.id === "string";
+      const role = typeof verified.org_role === "string" ? verified.org_role
+        : typeof compact?.rol === "string" ? compact.rol : null;
       console.error("Staging Clerk workspace claims unavailable", {
-        hasSession: Boolean(verified.sid), hasOrg: typeof verified.org_id === "string",
-        orgRole: typeof verified.org_role === "string" ? verified.org_role : "missing",
+        hasSession: Boolean(verified.sid), hasOrg, orgRole: role ?? "missing",
       });
-      return reply({ error: "Workspace setup is not complete." }, 403);
+      const error = !verified.sid ? "Sign in again to refresh your session."
+        : !hasOrg ? "The selected organization is missing from your session. Select it again."
+        : !role ? "Your organization role is missing from your session."
+        : "Workspace setup is not complete.";
+      return reply({ error }, 403);
     }
     claims = parsed;
   } catch (error) {
