@@ -4,7 +4,7 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 
 ## Source and environments
 
-- The active source checkout is the repository containing this file. Older `~/Documents/Codex` checkouts are historical copies. The Git branch is `main` with an `origin/main` remote.
+- The active source checkout is the repository containing this file. Older `~/Documents/Codex` checkouts are historical copies. Local Epic 0 setup work is on the `working` branch, created from `main`.
 - The existing [Groundwork CRM](https://groundwork-investor-crm-2026.flutedsequoia4.chatgpt.site/) is an active Sites deployment (version 18). Its application still uses D1 and custom email/password authentication. It has not been migrated to Clerk or Neon.
 - [Groundwork Epic 0 Staging](https://groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0) is a separate, private Sites deployment (version 13, source commit `079e1adf9413776e01f7a04c7e95adc29d829042`). It is a limited Clerk and Neon read-only workspace proof, not the full CRM.
 - Both Sites' latest listed deployments succeeded. No Vercel pre-production or production deployment is configured. Vercel is the current hosting proposal, not a final decision.
@@ -24,6 +24,8 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 - Development is intended to run locally; pre-production and production are proposed for Vercel with separate credentials and data. This deployment design is not implemented or finalized.
 
 ## Next work and release gates
+
+Local Epic 0 startup instructions and required variable names are in [LOCAL-EPIC0-STAGING.md](LOCAL-EPIC0-STAGING.md). The root `.dev.vars` is ignored and contains empty credential slots until supplied locally. With those slots empty, `npm run build` and the staging claim-shape test pass, `npm run dev` serves `/epic0` with HTTP 200, and the API fails closed with HTTP 503. A successful signed-in local browser run remains to be recorded.
 
 1. Decide the production hosting and environment layout. If Vercel is chosen, prepare local, pre-production, and production configuration without replacing the working Sites deployments first.
 2. Complete Clerk onboarding and Organization-to-workspace provisioning; verify real browser sign-in, workspace switching, account linking, and denied cross-tenant access.
