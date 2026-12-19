@@ -62,7 +62,7 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       sql`SELECT current_user AS db_role, rolbypassrls AS bypass_rls
           FROM pg_roles WHERE rolname = current_user`,
       sql`SELECT u.id AS user_id, u.clerk_user_id, u.authz_version AS user_version,
-                 u.is_system_admin, w.id AS workspace_id, w.clerk_org_id,
+                 u.is_system_admin, w.id AS workspace_id, w.name AS workspace_name, w.clerk_org_id,
                  m.role, m.status, m.authz_version AS member_version
           FROM app_users u
           JOIN workspace_members m ON m.user_id = u.id
@@ -91,6 +91,7 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
     return reply({
       userId: principal.userId,
       workspaceId: principal.workspaceId,
+      workspaceName: String(row.workspace_name),
       role: principal.role,
       projects: projectRows,
     }, 200);
