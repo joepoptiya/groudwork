@@ -26,7 +26,13 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       authorizedParties: [config.origin],
     });
     const parsed = verified.sid ? parseWorkspaceClaims(verified) ?? parseBootstrapClaims(verified) : null;
-    if (!parsed) return reply({ error: "Choose an active workspace." }, 403);
+    if (!parsed) {
+      console.error("Staging Clerk workspace claims unavailable", {
+        hasSession: Boolean(verified.sid), hasOrg: typeof verified.org_id === "string",
+        orgRole: typeof verified.org_role === "string" ? verified.org_role : "missing",
+      });
+      return reply({ error: "Workspace setup is not complete." }, 403);
+    }
     claims = parsed;
   } catch (error) {
     const details = error && typeof error === "object" ? error as { name?: unknown; reason?: unknown; code?: unknown; message?: unknown } : {};

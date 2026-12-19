@@ -31,8 +31,6 @@ export function parseWorkspaceClaims(value: unknown): WorkspaceClaims | null {
 export function parseBootstrapClaims(value: unknown): WorkspaceClaims | null {
   if (!value || typeof value !== "object") return null;
   const claims = value as Record<string, unknown>;
-  const customKeys = ["gw_wid", "gw_wr", "gw_uv", "gw_mv"];
-  if (customKeys.some(key => claims[key] !== undefined && claims[key] !== null && claims[key] !== "")) return null;
   if (typeof claims.sub !== "string" || !claims.sub) return null;
   if (typeof claims.org_id !== "string" || !claims.org_id) return null;
   const role = claims.org_role === "org:admin" ? "owner" : claims.org_role === "org:member" ? "member" : null;
