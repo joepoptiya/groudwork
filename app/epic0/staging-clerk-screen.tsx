@@ -1,6 +1,6 @@
 "use client";
 
-import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, useAuth } from "@clerk/react";
+import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, useAuth, useOrganization } from "@clerk/react";
 import { Building2, Home, LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
 import ThemeToggle from "../theme-toggle";
@@ -11,6 +11,7 @@ type Snapshot = { userId: string; workspaceId: string; workspaceName: string; ro
 
 function StagingWorkspace() {
   const { getToken, isLoaded, orgId } = useAuth();
+  const { organization } = useOrganization();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,7 @@ function StagingWorkspace() {
     {error && <p className="auth-error" role="alert">{error}</p>}
   </section></main>;
 
+  const workspaceName = organization && organization.id === orgId ? organization.name : snapshot.workspaceName;
   return <div className="app-shell epic0-app">
     <aside className="sidebar epic0-sidebar">
       <div className="brand"><span className="brand-mark"><Home size={23} /></span><span className="brand-word">groundwork<span className="brand-dot">.</span><small>INVESTOR CRM</small></span></div>
@@ -54,9 +56,9 @@ function StagingWorkspace() {
       <div className="sidebar-bottom epic0-workspace-switcher"><span className="sidebar-label">SWITCH WORKSPACE</span><OrganizationSwitcher hidePersonal /></div>
     </aside>
     <div className="main-area">
-      <header className="topbar epic0-topbar"><div className="breadcrumb">{snapshot.workspaceName}<span>/</span><strong>{view === "overview" ? "Overview" : "Projects"}</strong></div><ThemeToggle /></header>
+      <header className="topbar epic0-topbar"><div className="breadcrumb">{workspaceName}<span>/</span><strong>{view === "overview" ? "Overview" : "Projects"}</strong></div><ThemeToggle /></header>
       <main className="content">
-        <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />YOUR WORKSPACE</div><h1>{view === "overview" ? `Welcome to ${snapshot.workspaceName}` : "Projects"}</h1><p>{view === "overview" ? "Your workspace is ready. Projects can be added whenever you're ready." : "Projects in this workspace"}</p></div></div>
+        <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" />YOUR WORKSPACE</div><h1>{view === "overview" ? `Welcome to ${workspaceName}` : "Projects"}</h1><p>{view === "overview" ? "Your workspace is ready. Projects can be added whenever you're ready." : "Projects in this workspace"}</p></div></div>
         {view === "overview" && <section className="stat-grid epic0-stats" aria-label="Workspace summary"><div className="stat-card"><span className="stat-label">Projects</span><div className="stat-value">{snapshot.projects.length}</div><p className="stat-sub">In this workspace</p></div><div className="stat-card"><span className="stat-label">Your role</span><div className="stat-value epic0-role">{snapshot.role}</div><p className="stat-sub">Workspace access</p></div></section>}
         <section className="panel epic0-project-panel"><h2>{view === "overview" ? "Recent projects" : "All projects"}</h2>
           {snapshot.projects.length === 0 ? <div className="epic0-empty"><span className="epic0-empty-icon"><Building2 size={25} /></span><h3>Your workspace is ready</h3><p>There are no projects yet. You can use the workspace now and add a project later.</p></div> :
