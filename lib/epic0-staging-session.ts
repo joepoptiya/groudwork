@@ -29,7 +29,11 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
     const parsed = auth.sessionId ? parseWorkspaceClaims(auth.sessionClaims) : null;
     if (!parsed) return reply({ error: "Choose an active workspace." }, 403);
     claims = parsed;
-  } catch {
+  } catch (error) {
+    const details = error && typeof error === "object" ? error as { name?: unknown; reason?: unknown; code?: unknown; message?: unknown } : {};
+    const message = typeof details.message === "string" && !/eyJ|Bearer|-----BEGIN/i.test(details.message)
+      ? details.message.slice(0, 160) : "redacted";
+    console.error("Staging Clerk verification exception", { name: details.name, reason: details.reason, code: details.code, message });
     return reply({ error: "Could not verify the session." }, 401);
   }
 
