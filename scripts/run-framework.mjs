@@ -1,9 +1,13 @@
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readExecutionProfile } from "./execution-profile.mjs";
 
 const [command, ...args] = process.argv.slice(2);
 if (!["dev", "build"].includes(command)) throw new Error("Expected dev or build.");
+// Vinext can leave stale assets beside new ones; Sites must package only the
+// files produced by this build so the paths in rendered HTML exist on the Site.
+if (command === "build") rmSync(new URL("../dist/", import.meta.url), { recursive: true, force: true });
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 if (managedLinux && command === "build") {
