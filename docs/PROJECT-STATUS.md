@@ -11,6 +11,9 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 
 ## Verified and reported progress
 
+- The `working` branch uses pnpm 11.25.0 with a committed pnpm lockfile and exact dependency build-script approvals. The npm lockfile and npm installer path were removed. A frozen pnpm install, build, TypeScript check, and staging claim-shape test pass locally. The full lint run still has existing errors in unrelated modules and the pre-existing staging effect.
+- The local Epic 0 workspace now has a Clerk sign-out button. A browser check loaded the signed-in empty workspace, clicked **Sign out**, saw the Clerk sign-in screen, and reopened `/epic0` still signed out. No Site was deployed.
+
 - The staging route verifies a Clerk session and active Organization, then performs a read-only Neon transaction using transaction-local claims and the restricted `groundwork_runtime_staging` role. See `app/api/epic0/session/route.ts`, `lib/epic0-staging-session.ts`, and `docs/RBAC-JWT-CONTRACT.md`.
 - The user reported completing Google sign-up, creating an Organization, getting past workspace setup, and loading an empty workspace. The staging UI allows a workspace with zero projects. This confirms that flow from the user's session; no automated browser acceptance run or multi-user authorization test has been recorded.
 - The Neon `epic-0-staging` branch has a Postgres schema, RLS policies, and a restricted read role. A 2026-12-18 rehearsal copied and reconciled 20 legacy D1 rows. These counts are a snapshot, not a final migration or live synchronization.

@@ -1,7 +1,7 @@
 "use client";
 
-import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, useAuth, useOrganization } from "@clerk/react";
-import { Building2, Home, LayoutDashboard } from "lucide-react";
+import { ClerkProvider, OrganizationSwitcher, SignIn, SignOutButton, SignUp, useAuth, useOrganization } from "@clerk/react";
+import { Building2, Home, LayoutDashboard, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import ThemeToggle from "../theme-toggle";
 import "./staging-workspace.css";
@@ -40,6 +40,7 @@ function StagingWorkspace() {
     <h1>{orgId ? "Opening your workspace" : "Choose a workspace"}</h1>
     <p>{orgId ? "Your workspace is loading." : "Select an organization to open its workspace."}</p>
     <OrganizationSwitcher hidePersonal />
+    <SignOutButton redirectUrl="/epic0"><button type="button" className="epic0-signout"><LogOut size={17} />Sign out</button></SignOutButton>
     {loading && <p role="status">Loading workspace…</p>}
     {error && <p className="auth-error" role="alert">{error}</p>}
   </section></main>;
@@ -53,7 +54,7 @@ function StagingWorkspace() {
         <button type="button" className={`nav-item ${view === "overview" ? "active" : ""}`} onClick={() => setView("overview")} aria-current={view === "overview" ? "page" : undefined}><LayoutDashboard size={19} />Overview</button>
         <button type="button" className={`nav-item ${view === "projects" ? "active" : ""}`} onClick={() => setView("projects")} aria-current={view === "projects" ? "page" : undefined}><Building2 size={19} />Projects</button>
       </nav>
-      <div className="sidebar-bottom epic0-workspace-switcher"><span className="sidebar-label">SWITCH WORKSPACE</span><OrganizationSwitcher hidePersonal /></div>
+      <div className="sidebar-bottom epic0-workspace-switcher"><span className="sidebar-label">SWITCH WORKSPACE</span><OrganizationSwitcher hidePersonal /><SignOutButton redirectUrl="/epic0"><button type="button" className="epic0-signout"><LogOut size={17} />Sign out</button></SignOutButton></div>
     </aside>
     <div className="main-area">
       <header className="topbar epic0-topbar"><div className="breadcrumb">{workspaceName}<span>/</span><strong>{view === "overview" ? "Overview" : "Projects"}</strong></div><ThemeToggle /></header>
