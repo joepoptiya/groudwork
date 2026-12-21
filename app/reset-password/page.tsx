@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { env } from "cloudflare:workers";
 import type { Metadata } from "next";
 import { Home, LockKeyhole } from "lucide-react";
 import { validResetToken } from "../../lib/password-reset";
@@ -7,6 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") redirect("/");
   const { token } = await searchParams;
   return <main className="auth-page"><div className="auth-card">
     <a className="auth-brand" href="/"><span><Home size={22} /></span><strong>groundwork<span>.</span></strong></a>

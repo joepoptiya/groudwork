@@ -7,6 +7,7 @@ import { normalizeEmail } from "../../lib/app-auth";
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") redirect("/");
   if (env.EPIC0_STAGING_ENABLED === "1") redirect("/epic0");
   const existing = await env.DB?.prepare("SELECT id FROM app_users WHERE is_system_admin = 1 LIMIT 1").first();
   if (existing) redirect("/login");

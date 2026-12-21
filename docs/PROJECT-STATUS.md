@@ -1,6 +1,6 @@
 # Groundwork project status
 
-Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify live state before acting on it.
+Updated: 2026-12-21 UTC. This file is the handoff for new Codex chats; verify live state before acting on it.
 
 ## Source and environments
 
@@ -10,6 +10,9 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 - Both Sites' latest listed deployments succeeded. No Vercel pre-production or production deployment is configured. Vercel is the current hosting proposal, not a final decision.
 
 ## Verified and reported progress
+
+- A December 20 read-only comparison verified that all 20 live D1 rows match the earlier Neon rehearsal across every legacy column. Staging also contains six extra rows and has no Clerk identifiers mapped to the legacy users or workspace. The historical per-table comparison is in [CRM-MIGRATION-EVIDENCE.md](CRM-MIGRATION-EVIDENCE.md).
+- The separate Neon `crm-preproduction` branch (`br-rapid-credit-afggwwqp`) now has the five repository Postgres migrations and 19 RLS-enabled public tables. It has no CRM deployment or source data. The live relationship scan found that the RentCast and Realie setting rows share an owner ID absent from both current D1 workspaces and accounts. The fresh Neon CRM will create its own workspace-scoped settings.
 
 - The `working` branch uses pnpm 11.25.0 with a committed pnpm lockfile and exact dependency build-script approvals. The npm lockfile and npm installer path were removed. A frozen pnpm install, build, TypeScript check, and staging claim-shape test pass locally. The full lint run still has existing errors in unrelated modules and the pre-existing staging effect.
 - The local Epic 0 workspace now has a Clerk sign-out button. A browser check loaded the signed-in empty workspace, clicked **Sign out**, saw the Clerk sign-in screen, and reopened `/epic0` still signed out. No Site was deployed.
@@ -28,13 +31,22 @@ Updated: 2026-12-19 UTC. This file is the handoff for new Codex chats; verify li
 
 ## Next work and release gates
 
+The current goal is the full CRM on macOS with Clerk development and the isolated Neon `crm-local` branch (`br-blue-bar-afkbg2z1`). Start with an empty database. D1 data import and hosting selection are outside this local milestone. Integration keys belong to individual workspaces.
+
+The ignored `.dev.vars` enables the local CRM with a verified `GROUNDWORK_LOCAL_DATABASE_URL`. A connection probe authenticated as `groundwork_runtime_local` on `crm-local`, with row-level security active. `DATABASE_URL` still points at the Epic 0 proof.
+
+The local server is running at `http://localhost:5173/`. A signed-in browser walkthrough verified creating a project, editing its stage and seller, linking a contact, creating and completing a task, saving flip analysis and a costing line, viewing the project roster, and viewing the workspace organization page. It also verified that a workspace owner without a platform-admin grant is denied `/admin`. RentCast and Realie accepted dummy keys and displayed only their last four characters. The keys and synthetic records were removed, and a Neon check verified their absence. No provider call used a dummy key.
+
+The restricted local Neon branch has 20 checked-in migrations applied. Fixture tests cover workspace and project permissions, cross-tenant denial, grant revocation, and platform-admin reads and deletion with audit events. The signed-in browser also verified a direct project URL returns 404 after switching to a different active Organization. The synthetic project was removed and the browser returned to Joe's Organization. The separate `Groundwork Local QA` Clerk development organization is available for further tests. Joe's Organization is shared with Epic 0 and is protected from application-driven Clerk membership changes in local mode.
+
+The local server was restarted with the development Clerk management key. In `Groundwork Local QA`, a synthetic second user completed Clerk password recovery, signed in, was promoted and downgraded through the workspace role controls, and lost workspace access while their session was still active after removal. A reserved-address invitation was created through the CRM. A second reserved-address invitation tested the corrected local sign-up route and opened the workspace with member permissions. A removed synthetic member could rejoin only after a fresh Clerk membership grant, and could then be removed again. The platform-admin browser test opened the audited admin dashboard and deleted a synthetic contact, which disappeared from the owner's workspace. The temporary global admin grant and synthetic memberships were revoked and no pending test invitations remained. Synthetic Clerk accounts are retained as disabled workspace fixtures.
+
+Real RentCast and Realie responses still need valid workspace-owned keys. The signed-in browser verified their encrypted settings lifecycle, and Postgres fixtures tested permission checks and enrichment persistence. Joe's Organization shares its Clerk identity scope with Epic 0. Organization management tests use `Groundwork Local QA`; the local app does not publish Clerk role changes to the shared organization.
+
 Local Epic 0 startup instructions and required variable names are in [LOCAL-EPIC0-STAGING.md](LOCAL-EPIC0-STAGING.md). The root `.dev.vars` is ignored and now holds local-only development Clerk and restricted Neon staging values. `npm run build` and the staging claim-shape test passed. `npm run dev` served `/epic0` with HTTP 200; the configured API rejected an unauthenticated request with HTTP 401. In a local browser, Clerk sign-in loaded Joe's Organization as Owner with zero projects and the expected empty-workspace message. This verifies one local signed-in path, not the full authorization matrix.
 
-1. Decide the production hosting and environment layout. If Vercel is chosen, prepare local, pre-production, and production configuration without replacing the working Sites deployments first.
-2. Complete Clerk onboarding and Organization-to-workspace provisioning; verify real browser sign-in, workspace switching, account linking, and denied cross-tenant access.
-3. Convert the legacy CRM's D1 queries and custom authentication to Neon and Clerk. Implement permission-aware reads and writes, project grants, audit events, and role revocation checks before broadening access.
-4. Repeat data inventory and migration rehearsal using current records. Reconcile counts, relationships, encrypted settings, and identity mappings, then prove rollback before any cutover.
-5. Test the complete CRM on pre-production, including project access, tasks, analysis, costing, property enrichment, invites, and admin actions. Promote only a tested build and keep the old data available for recovery during cutover.
+1. Verify live property enrichment with real workspace-owned provider keys.
+2. Revisit hosting and production cutover after the local acceptance run. The fresh-start decision supersedes the previous D1 data-copy plan.
 
 ## Working rules
 

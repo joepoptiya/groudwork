@@ -125,6 +125,7 @@ export async function revokeCurrentSession(): Promise<void> {
 }
 
 export async function getAppUser(): Promise<AppUser | null> {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return null;
   const token = await sessionToken();
   if (!token || !env.DB) return null;
   const row = await env.DB.prepare("SELECT u.id, u.email, u.name, u.is_system_admin, u.must_change_password, s.created_at AS session_created_at, s.workspace_id, m.role, w.name AS workspace_name FROM app_sessions s JOIN app_users u ON u.id = s.user_id LEFT JOIN workspace_members m ON m.user_id = u.id AND m.workspace_id = s.workspace_id LEFT JOIN workspaces w ON w.id = s.workspace_id WHERE s.token_hash = ? AND s.expires_at > ? AND ((s.workspace_id IS NULL AND u.is_system_admin = 1) OR (s.workspace_id IS NOT NULL AND m.id IS NOT NULL AND w.id IS NOT NULL))")

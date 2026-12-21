@@ -1,3 +1,5 @@
+import { refreshLocalProperty } from "../../../../lib/crm-local-enrichment";
+import { getLocalProject } from "../../../../lib/crm-local-project";
 import { env } from "cloudflare:workers";
 import { getWorkspaceUser, sameOrigin } from "../../../../lib/app-auth";
 import { canProject, getProjectAccess } from "../../../../lib/project-access";
@@ -16,7 +18,24 @@ async function ownedProperty(id: string, userId: string): Promise<PropertyRow | 
     .bind(id, userId).first<PropertyRow>();
 }
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") {
+    try {
+      const result = await getLocalProject((await params).id, request);
+      if (result.status !== 200) return json({ error: "Property not found." }, result.status);
+      const { property, access, enrichment: row } = result;
+      let profile: PropertyProfile | null = null;
+      if (typeof row?.data_json === "string") {
+        try { profile = JSON.parse(row.data_json) as PropertyProfile; } catch { /* Reload is available. */ }
+      }
+      if (profile && !canProject(access, "view_analysis")) profile = { ...profile, valuation: null };
+      return json({ property, access, enrichment: row
+        ? { status: row.status, message: row.message, fetchedAt: row.fetched_at, updatedAt: row.updated_at, profile }
+        : null });
+    } catch {
+      return json({ error: "Could not load property details." }, 503);
+    }
+  }
   const user = await getWorkspaceUser();
   if (!user) return json({ error: "Sign in required." }, 401);
   const { id } = await params;
@@ -35,6 +54,18 @@ export async function GET(_request: Request, { params }: Context) {
 }
 
 export async function POST(request: Request, { params }: Context) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);
+    try {
+      const project = await getLocalProject((await params).id, request);
+      if (project.status !== 200) return json({ error: "Property not found." }, project.status);
+      if (!canProject(project.access, "refresh")) return json({ error: "Project admin access required." }, 403);
+      const result = await refreshLocalProperty(project);
+      return result.status === 200 ? json(result.data) : json(result, result.status);
+    } catch {
+      return json({ error: "Property lookup failed. Try again shortly." }, 502);
+    }
+  }
   const user = await getWorkspaceUser();
   if (!user) return json({ error: "Sign in required." }, 401);
   if (!sameOrigin(request)) return json({ error: "Invalid request origin." }, 403);

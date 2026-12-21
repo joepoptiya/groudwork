@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Building2, CalendarDays, Check, ChevronDown, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, LogOut, MapPin, Menu, MoreHorizontal, Plus, Search, Settings2, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import SettingsPanel from "./settings-panel";
 import ThemeToggle from "./theme-toggle";
@@ -29,7 +29,8 @@ const formatDate = (date: string | null) => date ? new Date(`${date}T12:00:00`).
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
 const placeholder = (entity: Entity): FormState => entity === "properties" ? { address: "", city: "", state: "", zip: "", property_type: "Single family", stage: "New lead", asking_price: "", offer_price: "", arv: "", rehab_cost: "", seller_id: "", notes: "" } : entity === "contacts" ? { name: "", role: "Seller", phone: "", email: "", company: "", project_id: "", notes: "" } : { title: "", due_date: "", status: "Open", property_id: "", contact_id: "", notes: "" };
 
-export default function Workspace({ displayName, email, workspaceName, role, isSystemAdmin }: { displayName: string; email: string; workspaceName: string; role: "owner" | "admin" | "member"; isSystemAdmin: boolean }) {
+export default function Workspace({ displayName, email, workspaceName, role, isSystemAdmin, localSession }: { displayName: string; email: string; workspaceName: string; role: "owner" | "admin" | "member"; isSystemAdmin: boolean; localSession?: { request: typeof fetch; accountControls: ReactNode } }) {
+  const request = localSession?.request ?? fetch;
   const [view, setView] = useState<View>("overview");
   const [properties, setProperties] = useState<Property[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -57,7 +58,7 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/data", { cache: "no-store" });
+      const response = await request("/api/data", { cache: "no-store" });
       const data = await response.json() as { error?: string; properties?: Property[]; contacts?: Contact[]; tasks?: Task[]; canCreateProject?: boolean };
       if (!response.ok) throw new Error(data.error || "Could not load workspace.");
       setProperties(data.properties || []);
@@ -67,7 +68,7 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
       setError("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load workspace."); }
     finally { setLoading(false); }
-  }, []);
+  }, [request]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("view");
@@ -76,7 +77,7 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
   }, []);
 
   const mutate = async (entity: Entity, action: "create" | "update" | "delete", data?: Record<string, unknown>, id?: string) => {
-    const response = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity, action, data, id }) });
+    const response = await request("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity, action, data, id }) });
     const result = await response.json() as { error?: string; ok?: boolean; id?: string };
     if (!response.ok) throw new Error(result.error || "Could not save changes.");
     await refresh();
@@ -153,7 +154,7 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
       <div className="brand"><span className="brand-mark"><Home size={21} strokeWidth={2.5} /></span><span className="brand-word">groundwork<span className="brand-dot">.</span><small>INVESTOR CRM</small></span></div>
       <div className="sidebar-label">WORKSPACE</div>
       <nav aria-label="Main navigation" className="nav-list">{NAV.filter(item => item.id !== "settings" || workspaceManager).map(item => <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => switchView(item.id)}><item.icon size={19} strokeWidth={1.9} /><span>{item.label}</span>{item.id === "tasks" && openTasks.length > 0 && <span className="nav-count">{openTasks.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-icon"><CircleDollarSign size={19} /></div><strong>Stay on top of every deal</strong><p>Keep property details, people, and next steps in one place.</p></div><div className="account-wrap"><button type="button" className="account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(!accountOpen)}><span className="avatar">{initials(firstName || "U")}</span><span className="account-copy"><strong>{firstName || "Investor"}</strong><span>{workspaceName}</span></span><MoreHorizontal size={18} /></button>{accountOpen && <div className="account-menu" id="account-menu"><div className="account-menu-heading">SIGNED IN AS · {role.toUpperCase()}</div><div className="account-menu-email" title={email}>{email}</div>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{isSystemAdmin && <a href="/admin" className="sign-out">System admin</a>}<a href="/change-password" className="sign-out">Change password</a><form method="post" action="/api/auth/logout"><button type="submit" className="sign-out"><LogOut size={16} /> Sign out</button></form></div>}</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-icon"><CircleDollarSign size={19} /></div><strong>Stay on top of every deal</strong><p>Keep property details, people, and next steps in one place.</p></div><div className="account-wrap"><button type="button" className="account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(!accountOpen)}><span className="avatar">{initials(firstName || "U")}</span><span className="account-copy"><strong>{firstName || "Investor"}</strong><span>{workspaceName}</span></span><MoreHorizontal size={18} /></button>{accountOpen && <div className="account-menu" id="account-menu"><div className="account-menu-heading">SIGNED IN AS · {role.toUpperCase()}</div><div className="account-menu-email" title={email}>{email}</div>{localSession ? <>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{localSession.accountControls}</> : <>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{isSystemAdmin && <a href="/admin" className="sign-out">System admin</a>}<a href="/change-password" className="sign-out">Change password</a><form method="post" action="/api/auth/logout"><button type="submit" className="sign-out"><LogOut size={16} /> Sign out</button></form></>}</div>}</div></div>
     </aside>
 
     <div className="main-area">

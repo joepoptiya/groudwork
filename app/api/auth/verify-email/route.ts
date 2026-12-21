@@ -1,6 +1,8 @@
+import { env } from "cloudflare:workers";
 import { clearSessionCookie, revokeCurrentSession, sameOrigin, verifyEmailToken } from "../../../../lib/app-auth";
 
 export async function POST(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return new Response(null, { status: 404 });
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const body = await request.json() as { token?: unknown };
   const token = typeof body.token === "string" ? body.token : "";

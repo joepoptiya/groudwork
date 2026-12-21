@@ -1,8 +1,8 @@
 // Staging-only Clerk -> Neon proof. Do not use the D1 session or owner DB role.
-import { verifyToken } from "@clerk/backend";
+import { verifyClerkSession } from "./clerk-session";
 import { neon } from "@neondatabase/serverless";
 import { verifiedWorkspacePrincipal, type WorkspaceRole } from "./rbac-claims";
-import { parseWorkspaceClaims, parseBootstrapClaims, type WorkspaceClaims } from "./epic0-claim-shape";
+import { parseWorkspaceClaims, parseBootstrapClaims } from "./epic0-claim-shape";
 
 type StagingConfig = {
   origin: string;
@@ -16,47 +16,31 @@ function reply(body: Record<string, unknown>, status: number): Response {
 }
 
 export async function readStagingWorkspace(request: Request, config: StagingConfig): Promise<Response> {
-  let claims: WorkspaceClaims;
-  let bootstrapName = "New workspace";
-  let shouldProvision = false;
   const authorization = request.headers.get("Authorization");
   const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : null;
   if (!token) return reply({ error: "Sign in with Clerk." }, 401);
-  try {
-    const verified = await verifyToken(token, {
-      jwtKey: config.jwtKey,
-      authorizedParties: [config.origin],
-    });
-    const published = verified.sid ? parseWorkspaceClaims(verified) : null;
-    const bootstrap = verified.sid ? parseBootstrapClaims(verified) : null;
-    const parsed = published ?? bootstrap;
-    if (!parsed) {
-      const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
-      const hasOrg = typeof verified.org_id === "string" || typeof compact?.id === "string";
-      const role = typeof verified.org_role === "string" ? verified.org_role
-        : typeof compact?.rol === "string" ? compact.rol : null;
-      console.error("Staging Clerk workspace claims unavailable", {
-        hasSession: Boolean(verified.sid), hasOrg, orgRole: role ?? "missing",
-      });
-      const error = !verified.sid ? "Sign in again to refresh your session."
-        : !hasOrg ? "The selected organization is missing from your session. Select it again."
-        : !role ? "Your organization role is missing from your session."
-        : "Workspace setup is not complete.";
-      return reply({ error }, 403);
-    }
-    claims = parsed;
-    shouldProvision = !published && bootstrap?.gw_wr === "owner";
-    const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
-    const slug = typeof verified.org_slug === "string" ? verified.org_slug
-      : typeof compact?.slg === "string" ? compact.slg : null;
-    if (slug) bootstrapName = slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
-  } catch (error) {
-    const details = error && typeof error === "object" ? error as { name?: unknown; reason?: unknown; code?: unknown; message?: unknown } : {};
-    const message = typeof details.message === "string" && !/eyJ|Bearer|-----BEGIN/i.test(details.message)
-      ? details.message.slice(0, 160) : "redacted";
-    console.error("Staging Clerk token verification failed", { name: details.name, reason: details.reason, code: details.code, message });
-    return reply({ error: "Could not verify the session." }, 401);
+  const verified = await verifyClerkSession(token, config);
+  if (!verified) return reply({ error: "Could not verify the session." }, 401);
+
+  const published = parseWorkspaceClaims(verified);
+  const bootstrap = parseBootstrapClaims(verified);
+  const claims = published ?? bootstrap;
+  const compact = verified.o && typeof verified.o === "object" ? verified.o as Record<string, unknown> : null;
+  if (!claims) {
+    const hasOrg = typeof verified.org_id === "string" || typeof compact?.id === "string";
+    const role = typeof verified.org_role === "string" ? verified.org_role
+      : typeof compact?.rol === "string" ? compact.rol : null;
+    const error = !hasOrg ? "The selected organization is missing from your session. Select it again."
+      : !role ? "Your organization role is missing from your session."
+      : "Workspace setup is not complete.";
+    return reply({ error }, 403);
   }
+  const shouldProvision = !published && bootstrap?.gw_wr === "owner";
+  const slug = typeof verified.org_slug === "string" ? verified.org_slug
+    : typeof compact?.slg === "string" ? compact.slg : null;
+  const bootstrapName = slug
+    ? slug.replace(/[-_]+/g, " ").replace(/\b\w/g, letter => letter.toUpperCase())
+    : "New workspace";
 
   try {
     const sql = neon(config.databaseUrl);
