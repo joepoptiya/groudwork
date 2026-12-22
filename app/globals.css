@@ -284,3 +284,11 @@ html[data-theme="dark"] .project-notice{background:#173b32;color:#9ce0b6}
   margin-bottom: 12px;
 }
 .local-sign-in-actions .primary-button { text-decoration: none; }
+
+.system-admin-page .management-top-actions { flex-wrap: wrap; }
+.system-admin-page .management-top-actions .theme-toggle { margin-inline-start: auto; }
+html[data-theme="dark"] .system-admin-page .management-heading p,
+html[data-theme="dark"] .system-admin-page .admin-section-note,
+html[data-theme="dark"] .system-admin-page .admin-protected { color: var(--muted); }
+html[data-theme="dark"] .system-admin-page .admin-delete-dialog .modal-header,
+html[data-theme="dark"] .system-admin-page .admin-delete-dialog .modal-footer { border-color: var(--line); }

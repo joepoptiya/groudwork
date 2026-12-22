@@ -3,7 +3,9 @@ import { env } from "cloudflare:workers";
 import { redirect } from "next/navigation";
 import { getAppUser } from "../../lib/app-auth";
 import { emailConfigStatus } from "../../lib/invitation-email";
+import ThemeToggle from "../theme-toggle";
 import AdminDeleteButton from "./delete-button";
+import ClerkAdminSignOut from "./clerk-sign-out";
 import EmailSettings from "./email-settings";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +29,14 @@ export default async function AdminPage() {
   if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") {
     const local = await getLocalAdminDatabase();
     if (local.status === 401) redirect("/");
-    if (local.status === 200) {
+    if (local.status === 200 && env.CLERK_PUBLISHABLE_KEY) {
       const { sql, context } = local;
       try {
         const [, , rows] = await sql.transaction([...context(),
           sql`SELECT public.gw_crm_admin_snapshot(${crypto.randomUUID()}, ${new Date().toISOString()}) AS snapshot`,
         ]);
-        return renderAdmin(rows[0].snapshot as Snapshot, null, true);
+        return renderAdmin(rows[0].snapshot as Snapshot, null, true,
+          <ClerkAdminSignOut publishableKey={env.CLERK_PUBLISHABLE_KEY} />);
       } catch (error) {
         if ((error as { code?: string } | null)?.code !== "42501") throw error;
       }
@@ -62,11 +65,13 @@ export default async function AdminPage() {
 }
 
 function renderAdmin({ spaces, accounts, properties, contacts, tasks, analysis, costs, imports }: Snapshot,
-  config: Awaited<ReturnType<typeof emailConfigStatus>> | null, showWorkspace: boolean) {
-  return <main className="management-page"><div className="management-content">
+  config: Awaited<ReturnType<typeof emailConfigStatus>> | null, showWorkspace: boolean,
+  signOut = <form method="post" action="/api/auth/logout"><button type="submit" className="management-back management-signout">Sign out</button></form>) {
+  return <main className="management-page system-admin-page"><div className="management-content">
     <div className="management-top-actions">
       {showWorkspace && <a className="management-back" href="/">Back to workspace</a>}
-      {config && <form method="post" action="/api/auth/logout"><button type="submit" className="management-back management-signout">Sign out</button></form>}
+      {signOut}
+      <ThemeToggle />
     </div>
     <div className="management-heading"><div><div className="section-kicker">SYSTEM ADMIN</div><h1>All workspace data</h1><p>Accounts, projects, tasks, flip analyses, costing, contacts, and property imports across Groundwork.</p></div></div>
 
