@@ -1,10 +1,13 @@
+import { env } from "cloudflare:workers";
+import { handleLocalIntegration } from "../../../../lib/crm-local-integrations";
 import { getWorkspaceUser, sameOrigin } from "../../../../lib/app-auth";
 import { realieKeyStatus, removeRealieKey, saveRealieKey } from "../../../../lib/realie-key";
 
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return handleLocalIntegration(request, "realie");
   const user = await getWorkspaceUser();
   if (!user) return json({ error: "Sign in required." }, 401);
   try { return json(await realieKeyStatus(user.userId)); }
@@ -12,6 +15,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return handleLocalIntegration(request, "realie");
   const user = await getWorkspaceUser();
   if (!user) return json({ error: "Sign in required." }, 401);
   if ((user.role !== "owner" && user.role !== "admin")) return json({ error: "Workspace admin access required." }, 403);
@@ -26,6 +30,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return handleLocalIntegration(request, "realie");
   const user = await getWorkspaceUser();
   if (!user) return json({ error: "Sign in required." }, 401);
   if ((user.role !== "owner" && user.role !== "admin")) return json({ error: "Workspace admin access required." }, 403);

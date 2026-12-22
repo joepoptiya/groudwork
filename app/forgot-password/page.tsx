@@ -1,7 +1,10 @@
+import { redirect } from "next/navigation";
+import { env } from "cloudflare:workers";
 import { Home, LockKeyhole } from "lucide-react";
 import ForgotPasswordForm from "./request-form";
 
 export default function ForgotPasswordPage() {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") redirect("/");
   return <main className="auth-page"><div className="auth-card">
     <a className="auth-brand" href="/"><span><Home size={22} /></span><strong>groundwork<span>.</span></strong></a>
     <div className="auth-icon"><LockKeyhole size={22} /></div>

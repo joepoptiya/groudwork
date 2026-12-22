@@ -26,6 +26,7 @@ async function deliverReset(email: string, siteOrigin: string) {
 }
 
 export async function POST(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return new Response(null, { status: 404 });
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   if (!env.DB) return Response.json({ error: "Password reset is unavailable right now." }, { status: 503 });
   const config = await emailConfigStatus();

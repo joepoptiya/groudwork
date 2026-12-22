@@ -22,6 +22,6 @@
 ## Working process
 
 - Work from this repository, not older copies under `~/Documents/Codex`.
-- Make focused changes. For code changes, run `npm run build` and tests relevant to the behavior changed, especially authentication, permissions, and migrations. Documentation-only changes do not need a build.
+- Make focused changes. For code changes, run `pnpm build` and tests relevant to the behavior changed, especially authentication, permissions, and migrations. Documentation-only changes do not need a build.
 - Update `docs/PROJECT-STATUS.md` after a milestone or a change in deployment, data, or architecture. Update `CHANGELOG.md` and the visible version for releases.
 - Report what changed, what was verified, and any remaining risk or unverified behavior.

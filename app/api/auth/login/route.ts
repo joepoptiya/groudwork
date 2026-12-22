@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { clearLoginFailures, createSession, hashPassword, loginAllowed, normalizeEmail, recordLoginFailure, revokeCurrentSession, safeReturnPath, sameOrigin, setSessionCookie, verifyPassword } from "../../../../lib/app-auth";
 
 export async function POST(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return new Response(null, { status: 404 });
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   if (!env.DB) return Response.json({ error: "Database unavailable." }, { status: 503 });
   const body = await request.json() as Record<string, unknown>;

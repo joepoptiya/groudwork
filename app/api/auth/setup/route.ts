@@ -3,6 +3,7 @@ import { getChatGPTUser } from "../../../chatgpt-auth";
 import { createSession, hashPassword, normalizeEmail, sameOrigin, setSessionCookie, validPassword } from "../../../../lib/app-auth";
 
 export async function POST(request: Request) {
+  if (env.GROUNDWORK_LOCAL_CRM_ENABLED === "1") return new Response(null, { status: 404 });
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const platformUser = await getChatGPTUser();
   if (!env.DB || !platformUser || normalizeEmail(platformUser.email) !== normalizeEmail(env.BOOTSTRAP_OWNER_EMAIL)) return Response.json({ error: "Owner setup is unavailable." }, { status: 403 });
