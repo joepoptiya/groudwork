@@ -1,6 +1,6 @@
-import { sameOrigin } from "../../../../lib/app-auth";
-import { canManageLocalClerkOrganization, getLocalClerkManagement, publishLocalRole, type RoleProjection } from "../../../../lib/crm-clerk-management";
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../../../lib/crm-local-workspace";
+import { sameOrigin } from "../../../../lib/auth/request";
+import { canManageLocalClerkOrganization, getLocalClerkManagement, publishLocalRole, type RoleProjection } from "../../../../lib/auth/clerk-management";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../../../lib/data/workspace";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return new Response(null, { status: 403 });

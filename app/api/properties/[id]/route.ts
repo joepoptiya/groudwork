@@ -1,8 +1,8 @@
-import { refreshLocalProperty } from "../../../../lib/crm-local-enrichment";
-import { getLocalProject } from "../../../../lib/crm-local-project";
-import { sameOrigin } from "../../../../lib/app-auth";
-import { canProject } from "../../../../lib/project-access";
-import type { PropertyProfile } from "../../../../lib/rentcast";
+import { refreshLocalProperty } from "../../../../lib/property-data/enrichment";
+import { getLocalProject } from "../../../../lib/data/project";
+import { sameOrigin } from "../../../../lib/auth/request";
+import { canProject } from "../../../../lib/auth/project-access";
+import type { PropertyProfile } from "../../../../lib/property-data/rentcast";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };

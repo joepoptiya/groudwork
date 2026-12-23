@@ -1,6 +1,6 @@
-import { canManageLocalClerkOrganization, getLocalClerkManagement } from "../../../../lib/crm-clerk-management";
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../../../lib/crm-local-workspace";
-import { normalizeEmail, sameOrigin } from "../../../../lib/app-auth";
+import { canManageLocalClerkOrganization, getLocalClerkManagement } from "../../../../lib/auth/clerk-management";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../../../lib/data/workspace";
+import { normalizeEmail, sameOrigin } from "../../../../lib/auth/request";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid request origin." }, { status: 403 });

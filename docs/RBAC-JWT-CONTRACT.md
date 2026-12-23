@@ -1,6 +1,6 @@
 # Groundwork RBAC and JWT claim contract
 
-The local CRM verifies Clerk sessions on the server and uses Postgres row-level security (RLS) and current database grants to authorize requests. The workspace claim parser lives in [`lib/workspace-claims.ts`](../lib/workspace-claims.ts).
+The local CRM verifies Clerk sessions on the server and uses Postgres row-level security (RLS) and current database grants to authorize requests. The workspace claim parser lives in [`lib/auth/workspace-claims.ts`](../lib/auth/workspace-claims.ts).
 
 ## Historical application reference
 

@@ -1,7 +1,7 @@
-import { getLocalProject } from "../../../lib/crm-local-project";
-import { refreshLocalProperty } from "../../../lib/crm-local-enrichment";
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase, readLocalCrmWorkspace } from "../../../lib/crm-local-workspace";
-import { sameOrigin } from "../../../lib/app-auth";
+import { getLocalProject } from "../../../lib/data/project";
+import { refreshLocalProperty } from "../../../lib/property-data/enrichment";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase, readLocalCrmWorkspace } from "../../../lib/data/workspace";
+import { sameOrigin } from "../../../lib/auth/request";
 
 export const dynamic = "force-dynamic";
 

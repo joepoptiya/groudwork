@@ -1,7 +1,7 @@
-import PropertyDetails from "../../property-details";
-import { getLocalProject } from "../../../lib/crm-local-project";
+import PropertyDetails from "./property-details";
+import { getLocalProject } from "../../../lib/data/project";
 import { notFound, redirect } from "next/navigation";
-import { canProject } from "../../../lib/project-access";
+import { canProject } from "../../../lib/auth/project-access";
 
 export const dynamic = "force-dynamic";
 

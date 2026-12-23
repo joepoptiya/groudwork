@@ -1,5 +1,5 @@
-import { getLocalAdminDatabase } from "../../../../lib/crm-local-admin";
-import { sameOrigin } from "../../../../lib/app-auth";
+import { getLocalAdminDatabase } from "../../../../lib/data/admin";
+import { sameOrigin } from "../../../../lib/auth/request";
 
 type Kind = "workspace" | "user" | "property" | "contact" | "task" | "import" | "analysis" | "cost_item";
 type DeleteRequest = { kind?: unknown; id?: unknown; confirmation?: unknown };

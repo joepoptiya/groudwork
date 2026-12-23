@@ -1,6 +1,6 @@
-import { getLocalWorkspaceContext } from "../../../../../lib/crm-local-workspace";
-import { openCrmTaskStore, type TaskMutation } from "../../../../../lib/crm-task-store";
-import { sameOrigin } from "../../../../../lib/app-auth";
+import { getLocalWorkspaceContext } from "../../../../../lib/data/workspace";
+import { openCrmTaskStore, type TaskMutation } from "../../../../../lib/data/tasks";
+import { sameOrigin } from "../../../../../lib/auth/request";
 
 type Context = { params: Promise<{ id: string }> };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
