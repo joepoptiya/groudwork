@@ -22,7 +22,7 @@ export function getLocalClerkManagement() {
 
 export async function publishLocalRole(clerk: NonNullable<ReturnType<typeof getLocalClerkManagement>>, projection: RoleProjection) {
   const { organization_id, workspace_id, clerk_user_id, role, member_version } = projection;
-  if (!canManageLocalClerkOrganization(organization_id)) throw new Error("This organization is shared with Epic 0.");
+  if (!canManageLocalClerkOrganization(organization_id)) throw new Error("This organization is protected from local membership changes.");
   await Promise.all([
     clerk.organizations.updateOrganizationMetadata(organization_id, { publicMetadata: { gw_workspace_id: workspace_id } }),
     clerk.organizations.updateOrganizationMembershipMetadata({

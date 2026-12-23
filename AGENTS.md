@@ -3,7 +3,7 @@
 ## Read first
 
 - Read `docs/PROJECT-STATUS.md` for the current environment, verified progress, and next work.
-- Read `docs/EPIC-0-FOUNDATION.md` and `docs/RBAC-JWT-CONTRACT.md` before changing authentication, tenancy, or data access. Check status statements against code and live services because older notes may lag.
+- Read `docs/RBAC-JWT-CONTRACT.md` before changing authentication, tenancy, or data access. Check status statements against code and live services because older notes may lag.
 
 ## Product model
 
@@ -13,7 +13,7 @@
 
 ## Architecture and safety
 
-- The published CRM still uses D1 and custom authentication. The separate Epic 0 staging Site proves an initial Clerk and Neon read path; the production migration is incomplete.
+- The local CRM uses Clerk and Neon. See the project status for hosted deployment history.
 - Verify Clerk session JWTs on the server. Check current workspace membership and project grants in Postgres and preserve row-level security. Never trust client-supplied roles or unverified JWT contents. Follow `docs/RBAC-JWT-CONTRACT.md` for the claim contract and authorization sequence.
 - Keep development, staging, and production data and credentials separate. Never commit or log passwords, API keys, connection strings, or local environment files.
 - Protect the working Sites and their data while migrating. Plan a repeatable data copy, reconciliation, and rollback before any cutover. Do not change the live CRM when the task concerns staging only.

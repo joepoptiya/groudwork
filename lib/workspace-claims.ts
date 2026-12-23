@@ -36,8 +36,7 @@ export function parseWorkspaceClaims(value: unknown): WorkspaceClaims | null {
 }
 
 
-// Staging bootstrap for a new Clerk Organization before metadata publishing is
-// implemented. Native organization claims remain signed JWT claims; Postgres must
+// Bootstrap for a new Clerk Organization before Groundwork metadata is published. Native organization claims remain signed JWT claims; Postgres must
 // contain the matching active membership at authorization version 1.
 export function parseBootstrapClaims(value: unknown): WorkspaceClaims | null {
   if (!value || typeof value !== "object") return null;
