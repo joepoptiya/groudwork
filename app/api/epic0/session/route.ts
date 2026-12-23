@@ -1,11 +1,10 @@
-import { env } from "cloudflare:workers";
 import { readStagingWorkspace } from "../../../../lib/epic0-staging-session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
-  if (env.EPIC0_STAGING_ENABLED !== "1") return new Response(null, { status: 404 });
-  const { APP_ORIGIN, CLERK_JWT_KEY, DATABASE_URL, EPIC0_DATABASE_ROLE } = env;
+  if (process.env.EPIC0_STAGING_ENABLED !== "1") return new Response(null, { status: 404 });
+  const { APP_ORIGIN, CLERK_JWT_KEY, DATABASE_URL, EPIC0_DATABASE_ROLE } = process.env;
   if (!APP_ORIGIN || !CLERK_JWT_KEY || !DATABASE_URL || !EPIC0_DATABASE_ROLE) {
     return Response.json({ error: "Staging integration is not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

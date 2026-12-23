@@ -13,13 +13,23 @@ export default function ProjectTasks({ projectId, canEdit, canDelete }: { projec
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/tasks`;
-  const load = useCallback(async () => {
-    const response = await fetch(endpoint, { cache: "no-store" });
-    const data = await response.json() as { tasks?: Task[]; error?: string };
-    if (!response.ok) throw new Error(data.error || "Could not load tasks.");
-    setTasks(data.tasks || []); setLoading(false);
-  }, [endpoint]);
-  useEffect(() => { void load().catch(reason => { setError(reason instanceof Error ? reason.message : "Could not load tasks."); setLoading(false); }); }, [load]);
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+      const data = await response.json() as { tasks?: Task[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load tasks.");
+      if (signal?.aborted) return;
+      setTasks(data.tasks || []); setLoading(false);
+    }), [endpoint]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(reason => {
+      if (!controller.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : "Could not load tasks.");
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, [load]);
   const mutate = async (body: Record<string, unknown>) => {
     setBusy(true); setError("");
     try {

@@ -1,10 +1,8 @@
-import { env } from "cloudflare:workers";
 import { sameOrigin } from "../../../../lib/app-auth";
 import { canManageLocalClerkOrganization, getLocalClerkManagement, publishLocalRole, type RoleProjection } from "../../../../lib/crm-clerk-management";
 import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../../../lib/crm-local-workspace";
 
 export async function POST(request: Request) {
-  if (env.GROUNDWORK_LOCAL_CRM_ENABLED !== "1") return new Response(null, { status: 404 });
   if (!sameOrigin(request)) return new Response(null, { status: 403 });
   const access = await getLocalWorkspaceContext(request);
   if (access.status !== 200) return new Response(null, { status: access.status });

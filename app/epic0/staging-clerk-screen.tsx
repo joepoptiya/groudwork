@@ -9,32 +9,38 @@ import "./staging-workspace.css";
 type Project = { id: string; address: string; city: string; state: string; stage: string };
 type Snapshot = { userId: string; workspaceId: string; workspaceName: string; role: string; projects: Project[] };
 
-function StagingWorkspace() {
-  const { getToken, isLoaded, orgId } = useAuth();
+function StagingWorkspace({ orgId }: { orgId: string | null | undefined }) {
+  const { getToken } = useAuth();
   const { organization } = useOrganization();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(orgId));
   const [view, setView] = useState<"overview" | "projects">("overview");
 
   useEffect(() => {
-    if (!isLoaded || !orgId) { setSnapshot(null); return; }
-    let active = true;
-    setLoading(true);
-    setError("");
-    setSnapshot(null);
-    setView("overview");
+    if (!orgId) return;
+    const controller = new AbortController();
     getToken({ organizationId: orgId, skipCache: true }).then(token => fetch("/api/epic0/session", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       cache: "no-store",
+      signal: controller.signal,
     })).then(async response => {
       const body = await response.json() as Snapshot & { error?: string };
       if (!response.ok) throw new Error(body.error || "Workspace access failed.");
-      if (active) setSnapshot(body);
-    }).catch(reason => { if (active) { setSnapshot(null); setError(reason instanceof Error ? reason.message : "Workspace access failed."); } })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [getToken, isLoaded, orgId]);
+      if (!controller.signal.aborted) {
+        setSnapshot(body);
+        setError("");
+      }
+    }).catch(reason => {
+      if (!controller.signal.aborted) {
+        setSnapshot(null);
+        setError(reason instanceof Error ? reason.message : "Workspace access failed.");
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [getToken, orgId]);
 
   if (!snapshot) return <main className="auth-page"><section className="auth-card" style={{ maxWidth: 720 }}>
     <h1>{orgId ? "Opening your workspace" : "Choose a workspace"}</h1>
@@ -71,10 +77,10 @@ function StagingWorkspace() {
 }
 
 function StagingContent() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, orgId } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">("login");
   if (!isLoaded) return <main className="auth-page"><div className="auth-card"><p role="status">Loading sign-in…</p></div></main>;
-  if (isSignedIn) return <StagingWorkspace />;
+  if (isSignedIn) return <StagingWorkspace key={orgId ?? "personal"} orgId={orgId} />;
   return <main className="auth-page"><div className="auth-card"><h1>Groundwork staging</h1>
       {mode === "login" ? <SignIn routing="hash" forceRedirectUrl="/epic0" /> : <SignUp routing="hash" forceRedirectUrl="/epic0" />}
       <p><button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}>{mode === "login" ? "Create a test account" : "Sign in"}</button></p>

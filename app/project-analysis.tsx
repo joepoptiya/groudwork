@@ -28,15 +28,25 @@ export default function ProjectAnalysis({ projectId, canEdit, canOpenCosting, on
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/analysis`;
-  const load = useCallback(async () => {
-    const response = await fetch(endpoint, { cache: "no-store" });
-    const data = await response.json() as { property?: Property; analysis?: Analysis | null; costing?: Costing; error?: string };
-    if (!response.ok || !data.property) throw new Error(data.error || "Could not load analysis.");
-    setProperty(data.property); setCosting(data.costing || { renovation_lines: 0, renovation: 0, acquisition: 0, holding: 0, selling: 0, other: 0 });
-    if (data.analysis) setForm(Object.fromEntries(Object.entries(data.analysis).filter(([key]) => key in empty).map(([key, value]) => [key, value == null ? "" : String(value)])) as Form);
-    setLoading(false);
-  }, [endpoint]);
-  useEffect(() => { void load().catch(reason => { setError(reason instanceof Error ? reason.message : "Could not load analysis."); setLoading(false); }); }, [load]);
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+      const data = await response.json() as { property?: Property; analysis?: Analysis | null; costing?: Costing; error?: string };
+      if (!response.ok || !data.property) throw new Error(data.error || "Could not load analysis.");
+      if (signal?.aborted) return;
+      setProperty(data.property); setCosting(data.costing || { renovation_lines: 0, renovation: 0, acquisition: 0, holding: 0, selling: 0, other: 0 });
+      if (data.analysis) setForm(Object.fromEntries(Object.entries(data.analysis).filter(([key]) => key in empty).map(([key, value]) => [key, value == null ? "" : String(value)])) as Form);
+      setLoading(false);
+    }), [endpoint]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(reason => {
+      if (!controller.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : "Could not load analysis.");
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, [load]);
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {

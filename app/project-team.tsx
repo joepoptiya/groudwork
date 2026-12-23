@@ -14,13 +14,23 @@ export default function ProjectTeam({ projectId, canManage }: { projectId: strin
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/team`, { cache: "no-store" });
-    const data = await response.json() as { members?: Member[]; error?: string };
-    if (!response.ok) throw new Error(data.error || "Could not load project team.");
-    setMembers(data.members || []); setLoading(false);
-  }, [projectId]);
-  useEffect(() => { void load().catch(reason => { setError(String(reason)); setLoading(false); }); }, [load]);
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(`/api/projects/${encodeURIComponent(projectId)}/team`, { cache: "no-store", signal }).then(async response => {
+      const data = await response.json() as { members?: Member[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load project team.");
+      if (signal?.aborted) return;
+      setMembers(data.members || []); setLoading(false);
+    }), [projectId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(reason => {
+      if (!controller.signal.aborted) {
+        setError(String(reason));
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, [load]);
   return <section className="panel detail-panel project-team"><div className="panel-heading"><div><div className="section-kicker">PROJECT ACCESS</div><h2>Project team</h2></div></div>
     <p className="source-note">Only assigned people can open this project. Roles and specialties apply to this project only.</p>
     {error && <p className="form-error" role="alert">{error}</p>}

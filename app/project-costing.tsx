@@ -18,13 +18,23 @@ export default function ProjectCosting({ projectId, canEdit }: { projectId: stri
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/costing`;
-  const load = useCallback(async () => {
-    const response = await fetch(endpoint, { cache: "no-store" });
-    const data = await response.json() as { items?: CostItem[]; error?: string };
-    if (!response.ok) throw new Error(data.error || "Could not load costing.");
-    setItems(data.items || []); setLoading(false);
-  }, [endpoint]);
-  useEffect(() => { void load().catch(reason => { setError(reason instanceof Error ? reason.message : "Could not load costing."); setLoading(false); }); }, [load]);
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+      const data = await response.json() as { items?: CostItem[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load costing.");
+      if (signal?.aborted) return;
+      setItems(data.items || []); setLoading(false);
+    }), [endpoint]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal).catch(reason => {
+      if (!controller.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : "Could not load costing.");
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
+  }, [load]);
   const send = async (body: Record<string, unknown>) => {
     setBusy(true); setError(""); setNotice("");
     try {

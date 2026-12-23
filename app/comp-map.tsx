@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Comparable, PropertyProfile } from "../lib/rentcast";
 
 type Coordinate = { latitude: number | null | undefined; longitude: number | null | undefined };
@@ -15,7 +15,7 @@ const dollars = (value: number | null) => value == null ? "Price unavailable" : 
 export default function CompMap({ address, location, comps }: { address: string; location: PropertyProfile["location"] | undefined; comps: Comparable[] }) {
   const element = useRef<HTMLDivElement>(null);
   const target = location && valid(location) ? location : null;
-  const mappedComps = comps.filter(valid);
+  const mappedComps = useMemo(() => comps.filter(valid), [comps]);
 
   useEffect(() => {
     if (!element.current || (!target && mappedComps.length === 0)) return;
@@ -60,7 +60,7 @@ export default function CompMap({ address, location, comps }: { address: string;
       else map.fitBounds(L.latLngBounds(points), { padding: [42, 42], maxZoom: 15 });
     });
     return () => { disposed = true; map?.remove(); };
-  }, [address, target?.latitude, target?.longitude, comps]);
+  }, [address, comps, mappedComps, target]);
 
   if (!target && mappedComps.length === 0) return <div className="comp-map-empty">Map coordinates are unavailable. Refresh property data to try again.</div>;
   return <div className="comp-map-wrap">

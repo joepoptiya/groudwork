@@ -39,3 +39,11 @@ A separate live scan found two relationship failures across 25 checks. The sole 
 ## Current scope
 
 The local CRM starts from an empty Neon database. The comparison above is historical evidence. No D1 records, accounts, grants, or integration keys are being imported. Integration keys are entered separately for each workspace. Hosting and changes to the published D1 CRM are outside the current local milestone.
+
+## Published Site retirement
+
+On 2026-12-22 the owner explicitly authorized permanent deletion of the published Groundwork CRM, with no tested current restore. Before deletion, Sites reported one managed D1 binding (`DB`) with 18 tables, zero linked schedules, and no custom domains. Support reported that Sites exposes the binding name while the backing Cloudflare account ID and database UUID are unavailable through documented controls.
+
+The owner UI accepted permanent deletion of `groundwork-investor-crm-2026` (`appgprj_6b217b19af9c8191abbcc0a4b9fce3ce`). The Sites list no longer includes the project, both project lookup and D1 overview return project not found, and a fresh request to the former URL showed **Site not found**. The separate Epic 0 staging Site remained active. The provider-side resource reclamation and final billing status were not independently visible. The December rehearsal above remains historical evidence and does not represent a current recovery backup.
+
+The owner subsequently approved permanent deletion of Groundwork Epic 0 Staging (`appgprj_6b2653a1b390819186f7dfb3ad9aaff3`). The Site had no custom domains or enabled schedules. Sites returned project not found after the deletion. The external Clerk development application and Neon databases were outside the approved deletion scope.

@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { createClerkClient } from "@clerk/backend";
 
 export type RoleProjection = {
@@ -12,13 +11,13 @@ export type RoleProjection = {
 };
 
 export function canManageLocalClerkOrganization(organizationId: string) {
-  const protectedOrganizations = env.GROUNDWORK_LOCAL_PROTECTED_CLERK_ORGS?.split(",").map(id => id.trim()) ?? [];
+  const protectedOrganizations = process.env.GROUNDWORK_LOCAL_PROTECTED_CLERK_ORGS?.split(",").map(id => id.trim()) ?? [];
   return organizationId.startsWith("org_") && !protectedOrganizations.includes(organizationId);
 }
 
 export function getLocalClerkManagement() {
-  return env.CLERK_SECRET_KEY?.startsWith("sk_test_")
-    ? createClerkClient({ secretKey: env.CLERK_SECRET_KEY }) : null;
+  return process.env.CLERK_SECRET_KEY?.startsWith("sk_test_")
+    ? createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY }) : null;
 }
 
 export async function publishLocalRole(clerk: NonNullable<ReturnType<typeof getLocalClerkManagement>>, projection: RoleProjection) {
