@@ -59,7 +59,7 @@ function comparable(raw: UnknownRecord, priceLabel: Comparable["priceLabel"]): C
   };
 }
 
-export function normalizeRentcast(propertyResponse: unknown, listingsResponse: unknown, valueResponse: unknown, fallbackResponse: unknown = null): PropertyProfile {
+function normalizeRentcast(propertyResponse: unknown, listingsResponse: unknown, valueResponse: unknown, fallbackResponse: unknown = null): PropertyProfile {
   const property = list(propertyResponse)[0] || null;
   const listings = list(listingsResponse);
   const listing = listings.find(item => item.status === "Active") || listings[0] || null;
@@ -101,7 +101,7 @@ export function normalizeRentcast(propertyResponse: unknown, listingsResponse: u
   };
 }
 
-export class RentcastError extends Error {
+class RentcastError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
