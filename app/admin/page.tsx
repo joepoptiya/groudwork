@@ -1,4 +1,4 @@
-import { getLocalAdminDatabase } from "../../lib/crm-local-admin";
+import { getLocalAdminDatabase } from "../../lib/data/admin";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ThemeToggle from "../theme-toggle";

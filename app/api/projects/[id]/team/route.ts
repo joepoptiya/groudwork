@@ -1,6 +1,6 @@
-import { getLocalProject } from "../../../../../lib/crm-local-project";
-import { sameOrigin } from "../../../../../lib/app-auth";
-import { canProject, type ProjectGrant, type ProjectRole, type ProjectSpecialty } from "../../../../../lib/project-access";
+import { getLocalProject } from "../../../../../lib/data/project";
+import { sameOrigin } from "../../../../../lib/auth/request";
+import { canProject, type ProjectGrant, type ProjectRole, type ProjectSpecialty } from "../../../../../lib/auth/project-access";
 
 type Context = { params: Promise<{ id: string }> };
 const roles = new Set<ProjectRole>(["owner", "admin", "contributor", "viewer"]);

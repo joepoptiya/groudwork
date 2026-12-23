@@ -35,4 +35,4 @@ for test in scripts/crm/test-*.mjs; do node "$test" || exit 1; done
 
 ## Database history
 
-`pnpm db:generate` generates PostgreSQL migrations in `drizzle-postgres/`. The SQL and snapshots in `drizzle/` document the published CRM's D1 schema and support migration and recovery review. See [migration evidence](docs/CRM-MIGRATION-EVIDENCE.md).
+`pnpm db:generate` generates PostgreSQL migrations in `drizzle-postgres/`.

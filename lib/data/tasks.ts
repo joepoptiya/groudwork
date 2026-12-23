@@ -1,5 +1,5 @@
-import { openLocalWorkspaceDatabase } from "./crm-local-workspace";
-import type { WorkspaceClaims } from "./workspace-claims";
+import { openLocalWorkspaceDatabase } from "./workspace";
+import type { WorkspaceClaims } from "../auth/workspace-claims";
 
 export type TaskMutation =
   | { action: "create"; title: string; description: string | null }

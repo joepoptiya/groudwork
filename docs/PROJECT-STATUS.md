@@ -4,17 +4,18 @@ Updated 2026-12-23 UTC. Use this handoff for current repo guidance and dated ver
 
 ## Source and environments
 
-- `main` includes the Next.js CRM and Cloudflare/D1 removal from PR #2, followed by the retired Epic 0 proof cleanup from PR #3. Older `~/Documents/Codex` checkouts are historical copies.
+- The Next.js CRM is maintained in this checkout. Older `~/Documents/Codex` checkouts are historical copies.
 - The local CRM runs on Next.js with Clerk Development and the isolated Neon `crm-local` branch (`br-blue-bar-afkbg2z1`). The branch started empty and has the 20 checked-in Postgres migrations. Integration keys belong to individual workspaces.
 - `pnpm dev` and `pnpm start` default to port 5173 and load the ignored `.dev.vars`. The configured Neon runtime role is `groundwork_runtime_local`. See the [README](../README.md) for setup and checks.
-- The former Groundwork CRM at `groundwork-investor-crm-2026.flutedsequoia4.chatgpt.site` (version 18) was permanently deleted from ChatGPT Sites on 2026-12-22 with explicit owner approval. At retirement, the former URL showed **Site not found**, and Sites could no longer resolve the project or its managed D1 binding.
+- The former Groundwork CRM at `groundwork-investor-crm-2026.flutedsequoia4.chatgpt.site` (version 18) was permanently deleted from ChatGPT Sites on 2026-12-22 with explicit owner approval. At retirement, the former URL showed **Site not found**.
 - The separate private **Groundwork Epic 0 Staging** Site (version 13, source commit `079e1adf9413776e01f7a04c7e95adc29d829042`) was also permanently deleted from ChatGPT Sites on 2026-12-22 with explicit owner approval. Its former URL was `groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0`.
 - Both ChatGPT Sites were retired. Vercel remains the hosting proposal for a future pre-production and production deployment.
 
 ## Verification history
 
+- The legacy removal audited all 12 API routes and removed the retired database artifacts and two redirect-only pages. TypeScript, lint, both database-free Clerk and workspace-claim tests, and the Webpack production build passed. The default build reproduced the baseline sandbox port error. See the [legacy removal inventory and check results](legacy-removal.md). This pass used no database connections or migration commands.
 - On December 23, a local production browser run on the first cleanup draft used disposable Clerk Development users and the isolated Neon branch. The workspace owner and member opened the CRM and were denied both the global dashboard and the admin deletion endpoint. A system admin with zero memberships opened the global dashboard. Cleanup confirmed zero remaining fixture workspaces, memberships, and accounts in Neon and deletion of the disposable Clerk users and Organization. Immutable audit records were retained.
-- In that run, the frozen install, TypeScript check, lint, five JavaScript regression scripts, and Python schema comparison passed. The default Turbopack build hit a local worker port error on both the baseline and cleanup runs. The Webpack production build passed and supplied the browser run.
+- In that run, the frozen install, TypeScript check, lint, and five JavaScript regression scripts passed. The default Turbopack build hit a local worker port error on both the baseline and cleanup runs. The Webpack production build passed and supplied the browser run.
 
 - Earlier lint and browser runs covered query-driven navigation, fetch cleanup, Clerk authentication, project tab links, deal edit and return navigation, pipeline layout persistence, contact links, permissions, and the comparable-property map with mocked data. An Epic 0 proof check used mocked workspace responses to verify Organization switching before the proof was removed.
 - An earlier local acceptance run covered dev and production startup, Clerk signup with a development email code, password sign-in and sign-out, deal and contact mutations, workspace and project tasks, flip analysis, costing, project grants, workspace role changes and removal, a reserved-address invitation, and platform-admin access and deletion.
@@ -23,11 +24,12 @@ Updated 2026-12-23 UTC. Use this handoff for current repo guidance and dated ver
 
 - An earlier production build returned HTTP 401 to anonymous data reads and 403 to a wrong-origin write.
 - A signed-in browser check in Groundwork Local QA verified project creation and stage updates, seller assignment, task completion, flip analysis, costing totals, project and workspace team views, and the masked settings lifecycle for both property-data providers. Switching Organizations blocked the QA project URL, and the workspace owner was denied platform-admin access. Neon confirmed removal of the synthetic project, tasks, analysis, costing, contact, and dummy keys. The fixture suite exercised authorized platform-admin access and audited deletion.
-## Migration and retirement history
 
-- On December 18, the `epic-0-staging` Neon rehearsal copied 20 legacy D1 rows. On December 20, a read-only comparison matched all 20 across every legacy column and found six additional staging rows. The review found no Clerk identifiers mapped to legacy users or workspaces and two provider settings rows with a legacy owner that the scan could not match. The local CRM uses a fresh start and workspace-specific settings.
+## Database and retirement history
+
+- The local CRM uses a fresh start and workspace-specific settings. The retired migration rehearsal and its reconciliation are archived in Git at `b3bcd7d`.
 - At the December 20 verification, the separate Neon `crm-preproduction` branch (`br-rapid-credit-afggwwqp`) had the five Postgres migrations then available, 19 RLS-enabled public tables, and an empty CRM dataset. It had no CRM deployment at that point.
-- On December 22, the owner approved retirement of both Sites. The published CRM had no reported custom domains or linked schedules, and deletion proceeded without a tested current restore. Provider-side reclamation and final billing could not be independently checked. The D1 SQL, schema snapshots, reconciliation table, and [retirement record](CRM-MIGRATION-EVIDENCE.md#published-site-retirement) remain available.
+- On December 22, the owner approved retirement of both Sites. The published CRM had no reported custom domains or linked schedules, and deletion proceeded without a tested current restore. Provider-side reclamation and final billing could not be independently checked.
 
 ## Product decisions
 
@@ -49,7 +51,7 @@ The local server was restarted with the development Clerk management key. In `Gr
 ## Next work and release gates
 
 1. Verify live RentCast and Realie enrichment with workspace-owned provider keys. Browser and fixture checks have covered settings, permission checks, and persistence with synthetic keys and mocked responses.
-2. Decide on hosting and define separate pre-production and production environments. The fresh-start decision superseded the D1 data-copy plan.
+2. Decide on hosting and define separate pre-production and production environments.
 
 ## Working rules
 

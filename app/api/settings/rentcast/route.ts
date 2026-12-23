@@ -1,4 +1,4 @@
-import { handleLocalIntegration } from "../../../../lib/crm-local-integrations";
+import { handleLocalIntegration } from "../../../../lib/data/integrations";
 
 export const dynamic = "force-dynamic";
 

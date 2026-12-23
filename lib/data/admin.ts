@@ -1,4 +1,4 @@
-import { getLocalSession, openLocalWorkspaceDatabase } from "./crm-local-workspace";
+import { getLocalSession, openLocalWorkspaceDatabase } from "./workspace";
 
 export async function getLocalAdminDatabase(request?: Request) {
   const session = await getLocalSession(request);

@@ -1,8 +1,8 @@
-import type { getLocalProject } from "./crm-local-project";
-import { decryptLocalIntegration } from "./crm-local-integrations";
+import type { getLocalProject } from "../data/project";
+import { decryptLocalIntegration } from "../data/integrations";
 import { lookupProperty } from "./rentcast";
 import { lookupRealie } from "./realie";
-import { mergeProfiles } from "./profile-merge";
+import { mergeProfiles } from "./merge-profiles";
 
 export async function refreshLocalProperty(project: Extract<Awaited<ReturnType<typeof getLocalProject>>, { status: 200 }>) {
   const { sql, context, access, property } = project;

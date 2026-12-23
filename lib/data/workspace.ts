@@ -1,8 +1,8 @@
 import { cookies, headers } from "next/headers";
 import { neon } from "@neondatabase/serverless";
-import { getLocalClerkManagement } from "./crm-clerk-management";
-import { verifyClerkSession } from "./clerk-session";
-import { parseBootstrapClaims, parseWorkspaceClaims, type WorkspaceClaims } from "./workspace-claims";
+import { getLocalClerkManagement } from "../auth/clerk-management";
+import { verifyClerkSession } from "../auth/clerk-session";
+import { parseBootstrapClaims, parseWorkspaceClaims, type WorkspaceClaims } from "../auth/workspace-claims";
 
 function localDatabase(origin: string) {
   if (!process.env.APP_ORIGIN) return null;

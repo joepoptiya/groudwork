@@ -1,6 +1,6 @@
-import { getLocalProject } from "../../../../../lib/crm-local-project";
-import { sameOrigin } from "../../../../../lib/app-auth";
-import { canProject } from "../../../../../lib/project-access";
+import { getLocalProject } from "../../../../../lib/data/project";
+import { sameOrigin } from "../../../../../lib/auth/request";
+import { canProject } from "../../../../../lib/auth/project-access";
 
 type Context = { params: Promise<{ id: string }> };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });

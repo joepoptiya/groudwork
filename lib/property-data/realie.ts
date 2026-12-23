@@ -30,7 +30,7 @@ const miles = (a: { latitude: number | null; longitude: number | null }, b: { la
   return 3958.8 * 2 * Math.asin(Math.sqrt(value));
 };
 
-export function normalizeRealie(propertyResponse: unknown, compsResponse: unknown): PropertyProfile {
+function normalizeRealie(propertyResponse: unknown, compsResponse: unknown): PropertyProfile {
   const response = row(propertyResponse);
   const property = row(response.property);
   const address = row(property.propertyLocation);
@@ -95,7 +95,7 @@ export function normalizeRealie(propertyResponse: unknown, compsResponse: unknow
   };
 }
 
-export class RealieError extends Error {
+class RealieError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }

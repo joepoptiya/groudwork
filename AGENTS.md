@@ -16,7 +16,7 @@
 - The local CRM uses Clerk and Neon. See the project status for hosted deployment history.
 - Verify Clerk session JWTs on the server. Check current workspace membership and project grants in Postgres and preserve row-level security. Never trust client-supplied roles or unverified JWT contents. Follow `docs/RBAC-JWT-CONTRACT.md` for the claim contract and authorization sequence.
 - Keep development, staging, and production data and credentials separate. Never commit or log passwords, API keys, connection strings, or local environment files.
-- Protect the working Sites and their data while migrating. Plan a repeatable data copy, reconciliation, and rollback before any cutover. Do not change the live CRM when the task concerns staging only.
+- No hosted CRM is live and no legacy data copy is planned. Both former ChatGPT Sites were permanently deleted; see the project status. Plan a rollback before any future production cutover.
 - Production hosting is undecided. Vercel is the current proposal for pre-production and production; record the final choice before implementing deployment.
 
 ## Working process

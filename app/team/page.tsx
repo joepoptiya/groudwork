@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { canManageLocalClerkOrganization } from "../../lib/crm-clerk-management";
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../lib/crm-local-workspace";
+import { canManageLocalClerkOrganization } from "../../lib/auth/clerk-management";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "../../lib/data/workspace";
 import LocalOrganization from "./local-organization";
 import InviteForm from "./invite-form";
 import MemberControls from "./member-controls";

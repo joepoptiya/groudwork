@@ -1,5 +1,5 @@
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "./crm-local-workspace";
-import { sameOrigin } from "./app-auth";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "./workspace";
+import { sameOrigin } from "../auth/request";
 
 type Provider = "rentcast" | "realie";
 
@@ -10,7 +10,7 @@ async function integrationKey() {
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
-export async function encryptLocalIntegration(value: string) {
+async function encryptLocalIntegration(value: string) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv }, await integrationKey(), new TextEncoder().encode(value),

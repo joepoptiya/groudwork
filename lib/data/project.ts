@@ -1,5 +1,5 @@
-import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "./crm-local-workspace";
-import type { ProjectAccess } from "./project-access";
+import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "./workspace";
+import type { ProjectAccess } from "../auth/project-access";
 
 export async function getLocalProject(id: string, request?: Request) {
   const authorization = await getLocalWorkspaceContext(request);
