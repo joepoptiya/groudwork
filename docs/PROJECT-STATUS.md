@@ -13,6 +13,7 @@ Updated 2026-12-23 UTC. Use this handoff for current repo guidance and dated ver
 
 ## Verification history
 
+- The legacy removal audited all 12 API routes and removed the retired database artifacts and two redirect-only pages. TypeScript, lint, both database-free Clerk and workspace-claim tests, and the Webpack production build passed. The default build reproduced the baseline sandbox port error. See the [legacy removal inventory and check results](legacy-removal.md). This pass used no database connections or migration commands.
 - On December 23, a local production browser run on the first cleanup draft used disposable Clerk Development users and the isolated Neon branch. The workspace owner and member opened the CRM and were denied both the global dashboard and the admin deletion endpoint. A system admin with zero memberships opened the global dashboard. Cleanup confirmed zero remaining fixture workspaces, memberships, and accounts in Neon and deletion of the disposable Clerk users and Organization. Immutable audit records were retained.
 - In that run, the frozen install, TypeScript check, lint, and five JavaScript regression scripts passed. The default Turbopack build hit a local worker port error on both the baseline and cleanup runs. The Webpack production build passed and supplied the browser run.
 

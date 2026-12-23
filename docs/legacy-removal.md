@@ -85,3 +85,19 @@ References below use starting-commit line numbers. The reference search covered 
 - Wrangler, Worker bindings and types, D1 runtime or Drizzle config, Sites hosting manifest, and old Sites/connector build scripts from `9fab446` are absent.
 - `components/ui/`, `components/connector-error.tsx`, `hooks/use-mobile.ts`, the vendored shadcn CSS and license, and connector helper modules from `fefb93c` are absent. No broken runtime import or CSS import pointed to them. The stale ESLint override is inventoried above.
 - No unused API route, webhook, or scheduled handler was found. No API deletion commit is needed.
+
+## Removal verification
+
+| Commit | TypeScript | Lint | Clerk session | Workspace claims | Turbopack | Webpack |
+| --- | --- | --- | --- | --- | --- | --- |
+| `2c35e5f` inventory | Pass | Pass | Pass | Pass | Baseline port error | Pass |
+| `5325d18` retired runtime and database artifacts | Pass | Pass | Pass | Pass | Baseline port error | Pass |
+| `64c6a5b` redirect pages | Pass after regenerating Next.js types | Pass | Pass | Pass | Baseline port error | Pass |
+| `615bc97` styles and exports | Pass | Pass | Pass | Pass | Baseline port error | Pass |
+| `beaf030` direct dependency | Pass | Pass | Pass | Pass | Baseline port error | Pass |
+
+The first TypeScript run after redirect removal picked up stale generated files in `.next/types` that still imported the deleted pages. The Webpack build regenerated route types. TypeScript and the full check sequence passed on the rerun with the original baseline build exception. No tracked type or lint settings were relaxed.
+
+The offline, frozen lockfile check passed. The lockfile diff removes only the direct `zod` importer entry. ESLint still resolves its existing transitive copy.
+
+The repeat search found no remaining callers for the retired pages and no retired runtime or schema references in active code or setup documentation. It confirmed all 12 API caller mappings, including template URLs and the same-origin admin action. The active schema and Postgres migration history match the starting commit. Git detected no file moves or renames.
