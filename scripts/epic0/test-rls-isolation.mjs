@@ -74,7 +74,7 @@ try {
   });
   await asApp(c1, async()=>{
     let denied=false;
-    try {await p.exec(`DELETE FROM properties WHERE id='p1'`);} catch(e) { denied=true; }
+    try {await p.exec(`DELETE FROM properties WHERE id='p1'`);} catch { denied=true; }
     assert.equal(denied,true,'app role cannot mutate');
   });
   const writeRole = 'groundwork_crm_app';

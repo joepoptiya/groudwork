@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Building2, CalendarDays, Check, ChevronDown, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, LogOut, MapPin, Menu, MoreHorizontal, Plus, Search, Settings2, SlidersHorizontal, TrendingUp, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { Building2, CalendarDays, Check, ChevronDown, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, MapPin, Menu, MoreHorizontal, Plus, Search, Settings2, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import SettingsPanel from "./settings-panel";
 import ThemeToggle from "./theme-toggle";
 
@@ -29,9 +30,12 @@ const formatDate = (date: string | null) => date ? new Date(`${date}T12:00:00`).
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
 const placeholder = (entity: Entity): FormState => entity === "properties" ? { address: "", city: "", state: "", zip: "", property_type: "Single family", stage: "New lead", asking_price: "", offer_price: "", arv: "", rehab_cost: "", seller_id: "", notes: "" } : entity === "contacts" ? { name: "", role: "Seller", phone: "", email: "", company: "", project_id: "", notes: "" } : { title: "", due_date: "", status: "Open", property_id: "", contact_id: "", notes: "" };
 
-export default function Workspace({ displayName, email, workspaceName, role, isSystemAdmin, localSession }: { displayName: string; email: string; workspaceName: string; role: "owner" | "admin" | "member"; isSystemAdmin: boolean; localSession?: { request: typeof fetch; accountControls: ReactNode } }) {
-  const request = localSession?.request ?? fetch;
-  const [view, setView] = useState<View>("overview");
+export default function Workspace({ displayName, email, workspaceName, role, localSession }: { displayName: string; email: string; workspaceName: string; role: "owner" | "admin" | "member"; localSession: { request: typeof fetch; accountControls: ReactNode } }) {
+  const request = localSession.request;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedView = searchParams.get("view");
+  const editPropertyId = searchParams.get("editProperty");
   const [properties, setProperties] = useState<Property[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -40,7 +44,13 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All stages");
-  const [pipelineLayout, setPipelineLayout] = useState<"kanban" | "list">("kanban");
+  const [pipelineLayout, setPipelineLayout] = useState<"kanban" | "list">(() => {
+    try {
+      return window.localStorage.getItem("groundwork-pipeline-view") === "list" ? "list" : "kanban";
+    } catch {
+      return "kanban";
+    }
+  });
   const [modal, setModal] = useState<{ entity: Entity; item?: Item } | null>(null);
   const [form, setForm] = useState<FormState>({});
   const [saving, setSaving] = useState(false);
@@ -48,6 +58,7 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
   const [accountOpen, setAccountOpen] = useState(false);
   const [canCreateProject, setCanCreateProject] = useState(role !== "member");
   const workspaceManager = role === "owner" || role === "admin";
+  const view = NAV.find(item => item.id === requestedView && (item.id !== "settings" || workspaceManager))?.id ?? "overview";
   const roleGrants = (property: Property) => { try { return JSON.parse(property.project_grants || "[]") as string[]; } catch { return []; } };
   const canEditProperty = (property: Property) => workspaceManager || property.project_role === "owner" || property.project_role === "admin" || (property.project_role === "contributor" && (property.project_specialty === "agent" || roleGrants(property).includes("edit_property")));
   const canChangeStage = (property: Property) => workspaceManager || property.project_role === "owner" || property.project_role === "admin";
@@ -56,25 +67,23 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
   const canEditContact = (contact: Contact) => workspaceManager || (contact.project_ids || "").split(",").some(id => properties.some(property => property.id === id && property.project_role !== "viewer"));
   const canWrite = workspaceManager || properties.some(property => property.project_role && property.project_role !== "viewer");
 
-  const refresh = useCallback(async () => {
-    try {
-      const response = await request("/api/data", { cache: "no-store" });
+  const refresh = useCallback((signal?: AbortSignal) =>
+    request("/api/data", { cache: "no-store", signal }).then(async response => {
       const data = await response.json() as { error?: string; properties?: Property[]; contacts?: Contact[]; tasks?: Task[]; canCreateProject?: boolean };
       if (!response.ok) throw new Error(data.error || "Could not load workspace.");
-      setProperties(data.properties || []);
+      if (signal?.aborted) return;
+      const loadedProperties = data.properties || [];
+      setProperties(loadedProperties);
       setContacts(data.contacts || []);
       setTasks(data.tasks || []);
       setCanCreateProject(!!data.canCreateProject);
       setError("");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load workspace."); }
-    finally { setLoading(false); }
-  }, [request]);
-  useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("view");
-    if (requested && NAV.some(item => item.id === requested) && (requested !== "settings" || workspaceManager)) setView(requested as View);
-    try { if (window.localStorage.getItem("groundwork-pipeline-view") === "list") setPipelineLayout("list"); } catch { /* Keep the default view. */ }
-  }, []);
+      return loadedProperties;
+    }).catch(reason => {
+      if (!signal?.aborted) setError(reason instanceof Error ? reason.message : "Could not load workspace.");
+    }).finally(() => {
+      if (!signal?.aborted) setLoading(false);
+    }), [request]);
 
   const mutate = async (entity: Entity, action: "create" | "update" | "delete", data?: Record<string, unknown>, id?: string) => {
     const response = await request("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entity, action, data, id }) });
@@ -92,12 +101,27 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
     if (entity !== "properties" && !canWrite) { setNotice("You need an editable project assignment."); return; }
     const base = placeholder(entity);
     if (item) for (const key of Object.keys(base)) base[key] = String((item as unknown as Record<string, unknown>)[key] ?? "");
+    if (entity === "contacts" && item) delete base.project_id;
     if (entity === "properties" && item) {
       if (!canEditAnalysis(item as Property)) { delete base.offer_price; delete base.arv; }
       if (!canEditCosting(item as Property)) delete base.rehab_cost;
     }
     setForm(base); setModal({ entity, item }); setError("");
   };
+  const openRequestedProperty = useEffectEvent((property: Property) => {
+    if (!modal) openModal("properties", property);
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refresh(controller.signal).then(properties => {
+      if (controller.signal.aborted || !editPropertyId) return;
+      const property = properties?.find(item => item.id === editPropertyId);
+      if (property) openRequestedProperty(property);
+    });
+    return () => controller.abort();
+  }, [refresh, editPropertyId]);
+
   const saveModal = async (event: React.FormEvent) => {
     event.preventDefault(); if (!modal) return;
     setSaving(true); setError("");
@@ -106,10 +130,10 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
       setNotice(`${modal.entity === "properties" ? "Property" : modal.entity === "contacts" ? "Contact" : "Task"} saved.`);
       setModal(null);
       if (modal.entity === "properties") {
-        if (!modal.item && saved.id) window.location.assign(`/projects/${encodeURIComponent(saved.id)}`);
+        if (!modal.item && saved.id) router.push(`/projects/${encodeURIComponent(saved.id)}`);
         else if (modal.item) {
-          const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-          if (returnTo?.startsWith("/projects/") && !returnTo.startsWith("//")) window.location.assign(returnTo);
+          const returnTo = searchParams.get("returnTo");
+          if (returnTo?.startsWith("/projects/") && !returnTo.startsWith("//")) router.push(returnTo);
         }
       }
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save changes."); }
@@ -139,22 +163,21 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
   const filteredTasks = useMemo(() => tasks.filter(t => `${t.title} ${t.notes || ""}`.toLowerCase().includes(query.toLowerCase())), [tasks, query]);
   const contactName = (id: string | null) => contacts.find(c => c.id === id)?.name || "—";
   const propertyName = (id: string | null) => properties.find(p => p.id === id)?.address || "—";
+  const editedContact = modal?.entity === "contacts" ? modal.item as Contact | undefined : undefined;
+  const linkedProjectNames = editedContact?.project_ids?.split(",").map(id =>
+    properties.find(property => property.id === id)?.address ?? "Unavailable project"
+  ) ?? [];
   const firstName = displayName.includes("@") ? displayName.split("@")[0] : displayName.split(" ")[0];
-  const switchView = (next: View) => { if (next === "settings" && !workspaceManager) return; setView(next); setQuery(""); setFilter("All stages"); setMenuOpen(false); setAccountOpen(false); window.history.replaceState(null, "", next === "overview" ? "/" : `/?view=${next}`); };
+  const switchView = (next: View) => { if (next === "settings" && !workspaceManager) return; setQuery(""); setFilter("All stages"); setMenuOpen(false); setAccountOpen(false); window.history.replaceState(null, "", next === "overview" ? "/" : `/?view=${next}`); };
   const switchPipelineLayout = (next: "kanban" | "list") => { setPipelineLayout(next); try { window.localStorage.setItem("groundwork-pipeline-view", next); } catch { /* The view still changes for this page. */ } };
-  const openProperty = (property: Property) => window.location.assign(`/projects/${encodeURIComponent(property.id)}`);
-  useEffect(() => {
-    const editId = new URLSearchParams(window.location.search).get("editProperty");
-    const property = properties.find(item => item.id === editId);
-    if (property && !modal) openModal("properties", property);
-  }, [properties]);
+  const openProperty = (property: Property) => router.push(`/projects/${encodeURIComponent(property.id)}`);
 
   return <div className="app-shell">
     <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
       <div className="brand"><span className="brand-mark"><Home size={21} strokeWidth={2.5} /></span><span className="brand-word">groundwork<span className="brand-dot">.</span><small>INVESTOR CRM</small></span></div>
       <div className="sidebar-label">WORKSPACE</div>
       <nav aria-label="Main navigation" className="nav-list">{NAV.filter(item => item.id !== "settings" || workspaceManager).map(item => <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => switchView(item.id)}><item.icon size={19} strokeWidth={1.9} /><span>{item.label}</span>{item.id === "tasks" && openTasks.length > 0 && <span className="nav-count">{openTasks.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-icon"><CircleDollarSign size={19} /></div><strong>Stay on top of every deal</strong><p>Keep property details, people, and next steps in one place.</p></div><div className="account-wrap"><button type="button" className="account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(!accountOpen)}><span className="avatar">{initials(firstName || "U")}</span><span className="account-copy"><strong>{firstName || "Investor"}</strong><span>{workspaceName}</span></span><MoreHorizontal size={18} /></button>{accountOpen && <div className="account-menu" id="account-menu"><div className="account-menu-heading">SIGNED IN AS · {role.toUpperCase()}</div><div className="account-menu-email" title={email}>{email}</div>{localSession ? <>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{localSession.accountControls}</> : <>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{isSystemAdmin && <a href="/admin" className="sign-out">System admin</a>}<a href="/change-password" className="sign-out">Change password</a><form method="post" action="/api/auth/logout"><button type="submit" className="sign-out"><LogOut size={16} /> Sign out</button></form></>}</div>}</div></div>
+      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-icon"><CircleDollarSign size={19} /></div><strong>Stay on top of every deal</strong><p>Keep property details, people, and next steps in one place.</p></div><div className="account-wrap"><button type="button" className="account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(!accountOpen)}><span className="avatar">{initials(firstName || "U")}</span><span className="account-copy"><strong>{firstName || "Investor"}</strong><span>{workspaceName}</span></span><MoreHorizontal size={18} /></button>{accountOpen && <div className="account-menu" id="account-menu"><div className="account-menu-heading">SIGNED IN AS · {role.toUpperCase()}</div><div className="account-menu-email" title={email}>{email}</div>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{localSession.accountControls}</div>}</div></div>
     </aside>
 
     <div className="main-area">
@@ -190,7 +213,22 @@ export default function Workspace({ displayName, email, workspaceName, role, isS
 
     {modal && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setModal(null); }}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div className="modal-header"><div><div className="section-kicker">{modal.item ? "EDIT RECORD" : "NEW RECORD"}</div><h2 id="modal-title">{modal.item ? "Edit" : "Add"} {modal.entity === "properties" ? "property" : modal.entity === "contacts" ? "contact" : "task"}</h2></div><button className="icon-button" aria-label="Close" onClick={() => setModal(null)}><X size={21} /></button></div><form onSubmit={saveModal}><div className="modal-body">
       {modal.entity === "properties" && <><p className="import-hint">Enter the full address. After saving, Groundwork will open the deal and import available property facts, taxes, listing price, and comps using your connected RentCast and Realie keys.</p><div className="form-grid"><Field label="Street address" name="address" value={form.address} setForm={setForm} required wide /><Field label="City" name="city" value={form.city} setForm={setForm} required /><Field label="State" name="state" value={form.state} setForm={setForm} required /><Field label="ZIP code" name="zip" value={form.zip} setForm={setForm} required /><SelectField label="Property type" name="property_type" value={form.property_type} setForm={setForm} options={["Single family", "Multifamily", "Condo", "Townhouse", "Land", "Commercial", "Other"]} /><SelectField label="Deal stage" name="stage" value={form.stage} setForm={setForm} options={STAGES} disabled={!!modal.item && !canChangeStage(modal.item as Property)} /><SelectField label="Seller / contact" name="seller_id" value={form.seller_id} setForm={setForm} options={contacts.map(c => ({ value: c.id, label: c.name }))} empty="None selected" /><Field label="Asking price" name="asking_price" value={form.asking_price} setForm={setForm} type="number" />{(!modal.item || canEditAnalysis(modal.item as Property)) && <Field label="Offer price" name="offer_price" value={form.offer_price} setForm={setForm} type="number" />}{(!modal.item || canEditAnalysis(modal.item as Property)) && <Field label="After repair value" name="arv" value={form.arv} setForm={setForm} type="number" />}{(!modal.item || canEditCosting(modal.item as Property)) && <Field label="Rehab estimate" name="rehab_cost" value={form.rehab_cost} setForm={setForm} type="number" />}</div><Notes value={form.notes} setForm={setForm} /></>}
-      {modal.entity === "contacts" && <><div className="form-grid"><Field label="Full name" name="name" value={form.name} setForm={setForm} required wide /><SelectField label="Contact type" name="role" value={form.role} setForm={setForm} options={["Seller", "Buyer", "Agent", "Lender", "Contractor", "Partner", "Other"]} /><Field label="Company" name="company" value={form.company} setForm={setForm} /><Field label="Email" name="email" value={form.email} setForm={setForm} type="email" /><Field label="Phone" name="phone" value={form.phone} setForm={setForm} type="tel" /><SelectField label="Project" name="project_id" value={form.project_id} setForm={setForm} options={properties.filter(property => workspaceManager || property.project_role !== "viewer").map(property => ({ value: property.id, label: property.address }))} empty="Workspace contact" /></div><Notes value={form.notes} setForm={setForm} /></>}
+      {modal.entity === "contacts" && <>
+        <div className="form-grid">
+          <Field label="Full name" name="name" value={form.name} setForm={setForm} required wide />
+          <SelectField label="Contact type" name="role" value={form.role} setForm={setForm} options={["Seller", "Buyer", "Agent", "Lender", "Contractor", "Partner", "Other"]} />
+          <Field label="Company" name="company" value={form.company} setForm={setForm} />
+          <Field label="Email" name="email" value={form.email} setForm={setForm} type="email" />
+          <Field label="Phone" name="phone" value={form.phone} setForm={setForm} type="tel" />
+          {editedContact ? <div className="field wide">
+            <span>{linkedProjectNames.length > 1 ? "Linked projects" : "Project"}</span>
+            <span>{linkedProjectNames.join(", ") || "Workspace contact"}</span>
+          </div> : <SelectField label="Project" name="project_id" value={form.project_id} setForm={setForm}
+            options={properties.filter(property => workspaceManager || property.project_role !== "viewer").map(property => ({ value: property.id, label: property.address }))}
+            empty="Workspace contact" />}
+        </div>
+        <Notes value={form.notes} setForm={setForm} />
+      </>}
       {modal.entity === "tasks" && <><div className="form-grid"><Field label="Task" name="title" value={form.title} setForm={setForm} required wide /><Field label="Due date" name="due_date" value={form.due_date} setForm={setForm} type="date" /><SelectField label="Status" name="status" value={form.status} setForm={setForm} options={["Open", "Done"]} /><SelectField label="Property" name="property_id" value={form.property_id} setForm={setForm} options={properties.map(p => ({ value: p.id, label: p.address }))} empty="None selected" /><SelectField label="Contact" name="contact_id" value={form.contact_id} setForm={setForm} options={contacts.map(c => ({ value: c.id, label: c.name }))} empty="None selected" /></div><Notes value={form.notes} setForm={setForm} /></>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </div><div className="modal-footer">{modal.item && (workspaceManager || modal.entity === "tasks" && properties.some(p => p.id === (modal.item as Task).property_id && canChangeStage(p))) && <button type="button" className="delete-button" onClick={deleteItem} disabled={saving}>Delete</button>}<div className="footer-actions"><button type="button" className="secondary-button" onClick={() => setModal(null)}>Cancel</button><button type="submit" className="primary-button" disabled={saving}>{saving ? "Saving..." : modal.item ? "Save changes" : "Add record"}</button></div></div></form></div></div>}

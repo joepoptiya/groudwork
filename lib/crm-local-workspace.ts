@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { cookies, headers } from "next/headers";
 import { neon } from "@neondatabase/serverless";
 import { getLocalClerkManagement } from "./crm-clerk-management";
@@ -6,14 +5,14 @@ import { verifyClerkSession } from "./clerk-session";
 import { parseBootstrapClaims, parseWorkspaceClaims, type WorkspaceClaims } from "./epic0-claim-shape";
 
 function localDatabase(origin: string) {
-  if (!env.APP_ORIGIN) return null;
-  const configured = new URL(env.APP_ORIGIN);
+  if (!process.env.APP_ORIGIN) return null;
+  const configured = new URL(process.env.APP_ORIGIN);
   const requested = new URL(origin);
   const local = (host: string) => host === "localhost" || host === "127.0.0.1";
   if (!local(configured.hostname) || !local(requested.hostname) ||
       requested.protocol !== configured.protocol || requested.port !== configured.port) return null;
-  const url = env.GROUNDWORK_LOCAL_DATABASE_URL;
-  if (!env.CLERK_PUBLISHABLE_KEY?.startsWith("pk_test_") || !env.CLERK_JWT_KEY || !url) return null;
+  const url = process.env.GROUNDWORK_LOCAL_DATABASE_URL;
+  if (!process.env.CLERK_PUBLISHABLE_KEY?.startsWith("pk_test_") || !process.env.CLERK_JWT_KEY || !url) return null;
   try {
     const db = new URL(url);
     if (!["postgres:", "postgresql:"].includes(db.protocol) || db.pathname !== "/groundwork" ||
@@ -25,7 +24,7 @@ function localDatabase(origin: string) {
 }
 
 export async function getLocalSession(request?: Request) {
-  const configured = env.APP_ORIGIN;
+  const configured = process.env.APP_ORIGIN;
   if (!configured) return { status: 503 } as const;
   const host = request ? null : (await headers()).get("host");
   let origin;
@@ -37,12 +36,12 @@ export async function getLocalSession(request?: Request) {
   }
   if (!origin) return { status: 503 } as const;
   const databaseUrl = localDatabase(origin);
-  if (!databaseUrl || !env.CLERK_JWT_KEY) return { status: 503 } as const;
+  if (!databaseUrl || !process.env.CLERK_JWT_KEY) return { status: 503 } as const;
   const authorization = request?.headers.get("Authorization");
   const token = authorization
     ? (authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : null)
     : (await cookies()).get("__session")?.value;
-  const verified = token ? await verifyClerkSession(token, { origin, jwtKey: env.CLERK_JWT_KEY }) : null;
+  const verified = token ? await verifyClerkSession(token, { origin, jwtKey: process.env.CLERK_JWT_KEY }) : null;
   if (!verified) return { status: 401 } as const;
 
   return { status: 200, databaseUrl, verified } as const;

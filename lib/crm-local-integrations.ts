@@ -1,11 +1,10 @@
-import { env } from "cloudflare:workers";
 import { getLocalWorkspaceContext, openLocalWorkspaceDatabase } from "./crm-local-workspace";
 import { sameOrigin } from "./app-auth";
 
 type Provider = "rentcast" | "realie";
 
 async function integrationKey() {
-  const hex = env.GROUNDWORK_LOCAL_ENCRYPTION_KEY;
+  const hex = process.env.GROUNDWORK_LOCAL_ENCRYPTION_KEY;
   if (!hex || !/^[a-f\d]{64}$/i.test(hex)) throw new Error("Local encryption key unavailable.");
   const bytes = Uint8Array.from(hex.match(/../g)!, pair => parseInt(pair, 16));
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);

@@ -10,7 +10,7 @@ type ProbeEnv = {
   DATABASE_URL: string;
 };
 
-export default {
+const clerkNeonProbe = {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
     if (!env.APP_ORIGIN || !env.CLERK_PUBLISHABLE_KEY || !env.CLERK_SECRET_KEY || !env.CLERK_JWT_KEY || !env.DATABASE_URL) {
       return Response.json({ ready: false }, { status: 503 });
@@ -26,3 +26,5 @@ export default {
     return Response.json({ authenticated: true, databaseReady: row?.database_ready === 1 });
   },
 };
+
+export default clerkNeonProbe;

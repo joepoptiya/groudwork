@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Building2, CalendarDays, CircleDollarSign, Home, MapPin, RefreshCw, Ruler, Settings2 } from "lucide-react";
 import type { PropertyProfile, Comparable } from "../lib/rentcast";
@@ -31,34 +33,36 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const requestedTab = useSearchParams().get("tab");
   const tabs: { id: Tab; label: string; visible: boolean }[] = [
     { id: "overview", label: "Overview", visible: true }, { id: "property", label: "Property details", visible: true },
     { id: "tasks", label: "Tasks", visible: canViewTasks }, { id: "analysis", label: "Analysis", visible: canViewAnalysis },
     { id: "costing", label: "Costing", visible: canViewCosting }, { id: "team", label: "Team", visible: canViewTeam },
   ];
+  const activeTab = tabs.find(tab => tab.id === requestedTab && tab.visible)?.id ?? "overview";
   const switchTab = (tab: Tab) => {
-    setActiveTab(tab);
     const url = new URL(window.location.href);
     if (tab === "overview") url.searchParams.delete("tab"); else url.searchParams.set("tab", tab);
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab") as Tab | null;
-    if (requested && tabs.some(tab => tab.id === requested && tab.visible)) setActiveTab(requested);
-  }, []);
-
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/properties/${encodeURIComponent(id)}`, { cache: "no-store" });
-    const result = await response.json() as ResponseData;
-    if (!response.ok || !result.property) throw new Error(result.error || "Could not load property.");
-    setDeal(result.property); setEnrichment(result.enrichment || null);
-    if (canConfigure) {
-      const settings = await Promise.all([fetch("/api/settings/rentcast", { cache: "no-store" }), fetch("/api/settings/realie", { cache: "no-store" })]);
-      const statuses = await Promise.all(settings.map(async response => response.ok ? await response.json() as { configured: boolean } : { configured: false }));
-      setKeyConfigured(statuses.some(status => status.configured));
-    }
-  }, [id, canConfigure]);
+  const load = useCallback((signal?: AbortSignal) =>
+    fetch(`/api/properties/${encodeURIComponent(id)}`, { cache: "no-store", signal }).then(async response => {
+      const result = await response.json() as ResponseData;
+      if (!response.ok || !result.property) throw new Error(result.error || "Could not load property.");
+      if (signal?.aborted) return;
+      setDeal(result.property);
+      setEnrichment(result.enrichment || null);
+      if (canConfigure) {
+        const settings = await Promise.all([
+          fetch("/api/settings/rentcast", { cache: "no-store", signal }),
+          fetch("/api/settings/realie", { cache: "no-store", signal }),
+        ]);
+        const statuses = await Promise.all(settings.map(async response =>
+          response.ok ? await response.json() as { configured: boolean } : { configured: false }
+        ));
+        if (!signal?.aborted) setKeyConfigured(statuses.some(status => status.configured));
+      }
+    }), [id, canConfigure]);
 
   const importData = useCallback(async () => {
     setRefreshing(true); setError("");
@@ -72,9 +76,9 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
   }, [id, load]);
 
   useEffect(() => {
-    let active = true;
-    void load().then(() => {
-      if (!active) return;
+    const controller = new AbortController();
+    void load(controller.signal).then(() => {
+      if (controller.signal.aborted) return;
       setLoading(false);
       const url = new URL(window.location.href);
       if (url.searchParams.get("import") === "1") {
@@ -82,12 +86,17 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
         window.history.replaceState(null, "", `${url.pathname}${url.search}`);
         if (canRefresh) void importData();
       }
-    }).catch(reason => { if (active) { setError(reason instanceof Error ? reason.message : "Could not load property."); setLoading(false); } });
-    return () => { active = false; };
+    }).catch(reason => {
+      if (!controller.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : "Could not load property.");
+        setLoading(false);
+      }
+    });
+    return () => controller.abort();
   }, [load, importData, canRefresh]);
 
   if (loading) return <div className="detail-loading">Loading property details...</div>;
-  if (!deal) return <div className="detail-loading"><p>{error || "Property not found."}</p><a href="/?view=properties">Back to properties</a></div>;
+  if (!deal) return <div className="detail-loading"><p>{error || "Property not found."}</p><Link href="/?view=properties">Back to properties</Link></div>;
   const profile = enrichment?.profile;
   const facts = profile?.property;
   const listing = profile?.listing;
@@ -96,13 +105,13 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
   const editHref = `/?view=properties&editProperty=${encodeURIComponent(id)}&returnTo=${encodeURIComponent(`/projects/${id}`)}`;
 
   return <div className="detail-page">
-    <header className="detail-topbar"><a className="detail-brand" href="/"><span><Home size={19} /></span><strong>groundwork<span>.</span></strong></a><nav><a href="/?view=properties">Projects</a><a href="/?view=pipeline">Deal pipeline</a>{canConfigure && <a href="/?view=settings"><Settings2 size={16} /> Settings</a>}<ThemeToggle /></nav></header>
+    <header className="detail-topbar"><Link className="detail-brand" href="/"><span><Home size={19} /></span><strong>groundwork<span>.</span></strong></Link><nav><Link href="/?view=properties">Projects</Link><Link href="/?view=pipeline">Deal pipeline</Link>{canConfigure && <Link href="/?view=settings"><Settings2 size={16} /> Settings</Link>}<ThemeToggle /></nav></header>
     <main className="detail-content">
-      <a href="/?view=properties" className="detail-back">Back to projects</a>
-      <section className="detail-hero"><div><div className="eyebrow"><span className="eyebrow-line" /> PROJECT</div><h1>{deal.address}<span className="period">.</span></h1><p><MapPin size={17} /> {deal.city}, {deal.state} {deal.zip || ""}</p><div className="detail-badges"><span className={`status-pill ${deal.stage.toLowerCase().replaceAll(" ", "-")}`}>{deal.stage}</span><span className="detail-type">{facts?.propertyType || deal.property_type}</span>{enrichment?.fetchedAt && <span className="detail-fetched">Data refreshed {date(enrichment.fetchedAt)}</span>}</div></div>{(canWrite || canRefresh) && <div className="detail-actions">{canWrite && <a className="secondary-button" href={editHref}>Edit deal</a>}{canRefresh && <button className="primary-button" onClick={() => { switchTab("property"); void importData(); }} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "spin" : ""} /> {refreshing ? "Importing..." : profile ? "Refresh data" : "Import property data"}</button>}</div>}</section>
+      <Link href="/?view=properties" className="detail-back">Back to projects</Link>
+      <section className="detail-hero"><div><div className="eyebrow"><span className="eyebrow-line" /> PROJECT</div><h1>{deal.address}<span className="period">.</span></h1><p><MapPin size={17} /> {deal.city}, {deal.state} {deal.zip || ""}</p><div className="detail-badges"><span className={`status-pill ${deal.stage.toLowerCase().replaceAll(" ", "-")}`}>{deal.stage}</span><span className="detail-type">{facts?.propertyType || deal.property_type}</span>{enrichment?.fetchedAt && <span className="detail-fetched">Data refreshed {date(enrichment.fetchedAt)}</span>}</div></div>{(canWrite || canRefresh) && <div className="detail-actions">{canWrite && <Link className="secondary-button" href={editHref}>Edit deal</Link>}{canRefresh && <button className="primary-button" onClick={() => { switchTab("property"); void importData(); }} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "spin" : ""} /> {refreshing ? "Importing..." : profile ? "Refresh data" : "Import property data"}</button>}</div>}</section>
 
-      {error && <div className="detail-alert error" role="alert">{error}{canConfigure && keyConfigured === false && <a href="/?view=settings">Open Settings</a>}</div>}
-      {canConfigure && keyConfigured === false && <div className="detail-alert info"><LockIcon /> <div><strong>Connect RentCast or Realie to import property data.</strong><span>Save an API key in Settings, then refresh this deal.</span></div><a href="/?view=settings">Open Settings</a></div>}
+      {error && <div className="detail-alert error" role="alert">{error}{canConfigure && keyConfigured === false && <Link href="/?view=settings">Open Settings</Link>}</div>}
+      {canConfigure && keyConfigured === false && <div className="detail-alert info"><LockIcon /> <div><strong>Connect RentCast or Realie to import property data.</strong><span>Save an API key in Settings, then refresh this deal.</span></div><Link href="/?view=settings">Open Settings</Link></div>}
       {enrichment?.message && <div className="detail-alert warning" role="status">{enrichment.message}</div>}
 
       <nav className="project-tabs" aria-label="Project sections">{tabs.filter(tab => tab.visible).map(tab => <button key={tab.id} type="button" aria-current={activeTab === tab.id ? "page" : undefined} className={activeTab === tab.id ? "active" : ""} onClick={() => switchTab(tab.id)}>{tab.label}</button>)}</nav>

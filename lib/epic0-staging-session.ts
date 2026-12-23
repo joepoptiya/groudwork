@@ -62,7 +62,7 @@ export async function readStagingWorkspace(request: Request, config: StagingConf
       sql`SELECT public.gw_bootstrap_clerk_workspace(${bootstrapName}) AS created`,
     ]);
 
-    const [_, principalRows, projectRows] = await sql.transaction([
+    const [, principalRows, projectRows] = await sql.transaction([
       sql`SELECT
         set_config('request.jwt.claim.sub', ${claims.sub}, true),
         set_config('request.jwt.claim.org_id', ${claims.org_id}, true),

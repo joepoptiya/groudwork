@@ -65,7 +65,6 @@ function LocalWorkspace({ signUp }: { signUp: boolean }) {
       email={user?.primaryEmailAddress?.emailAddress || ""}
       workspaceName={organization?.name || workspace.name}
       role={workspace.role}
-      isSystemAdmin={false}
       localSession={{ request, accountControls: <><OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/" afterCreateOrganizationUrl="/" /><UserButton /><SignOutButton />{adminLink}</> }}
     />;
   }
