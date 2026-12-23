@@ -1,5 +1,5 @@
-// Epic 0 staging schema. Keep existing table/column names for a lossless D1 copy.
-// Product-model changes (lead -> deal -> closed project) follow the data cutover.
+// Active Postgres schema. Some names predate the workspace model; renaming or
+// dropping tables and columns requires a migration.
 import { bigint, doublePrecision, index, integer, jsonb, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 

@@ -1,6 +1,6 @@
 # Groundwork versions
 
-The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release. Sites also keeps an independent deployment history.
+The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release.
 
 ## 0.3.0 — Project work areas
 
