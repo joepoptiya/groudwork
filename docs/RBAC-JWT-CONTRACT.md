@@ -1,6 +1,6 @@
 # Groundwork RBAC and JWT claim contract
 
-Status: **Epic 0 design and staging schema**. The published D1 app still uses its existing authentication. This contract becomes active only with the Clerk and Neon staging app.
+The local CRM uses Clerk session verification and Postgres row-level security. The workspace claim parser lives in `lib/workspace-claims.ts`.
 
 ## Existing application reference
 
@@ -61,6 +61,6 @@ Do not put a list of projects or per-project permissions in the JWT. A user can 
 
 The staging migration `0002_groundwork_rls.sql` enables RLS on all 19 tables. `groundwork_app` is a NOLOGIN, NOBYPASSRLS role; the eventual runtime login must inherit it and must not own tables or have BYPASSRLS. Security-definer helpers verify the current Clerk user mapping, authorization versions, active Organization mapping, and workspace membership against Postgres before tenant rows become visible. Project child policies call the project-visibility helper directly; foreign keys do not propagate RLS. Legacy password/session tables have no app-role grants. The app role has SELECT only; writes require a later migration with action-specific policies after the server RBAC routes exist. Platform-admin reads across workspaces also require a separate, audited service path; a system-admin claim alone does not bypass tenant RLS on workspace tables. Set claim values with `set_config(..., true)` inside the same transaction as queries, only after verifying the Clerk JWT.
 
-Run `node scripts/epic0/test-rls-isolation.mjs` to test direct reads as the restricted role. This is defense in depth: route handlers must still enforce the permission matrix for each action.
+Run `node scripts/crm/test-rls-isolation.mjs` to test direct reads as the restricted role. This is defense in depth: route handlers must still enforce the permission matrix for each action.
 
 The follow-up migration `0003_project_read_permissions.sql` narrows direct table grants. The runtime role cannot select `password_hash`, offer/underwriting columns on `properties`, or integration ciphertext. Contacts, tasks, team rows, analysis, and costing each require the relevant project read grant; a project viewer without those grants sees only the basic project row. Full financial and property detail reads will need dedicated, permission-aware server queries before the app data layer moves to Neon.

@@ -25,7 +25,13 @@ Both server commands load the existing ignored `.dev.vars` directly through Node
 | `GROUNDWORK_LOCAL_ENCRYPTION_KEY` | Existing 64-character hex encryption key for workspace integration settings. Preserve it to keep saved provider keys readable. |
 | `GROUNDWORK_LOCAL_PROTECTED_CLERK_ORGS` | Comma-separated Clerk Organization IDs shared with other environments. Use the dedicated QA Organization for membership tests. |
 
-The full local CRM uses `GROUNDWORK_LOCAL_DATABASE_URL`. The optional [Epic 0 proof](docs/LOCAL-EPIC0-STAGING.md) uses its own `DATABASE_URL` and restricted role.
+## Checks
+
+Run `pnpm lint --max-warnings=0`, `pnpm build`, and the local regression scripts.
+
+```sh
+for test in scripts/crm/test-*.mjs; do node "$test" || exit 1; done
+```
 
 ## Database history
 

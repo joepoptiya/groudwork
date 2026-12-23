@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { neon } from "@neondatabase/serverless";
 import { getLocalClerkManagement } from "./crm-clerk-management";
 import { verifyClerkSession } from "./clerk-session";
-import { parseBootstrapClaims, parseWorkspaceClaims, type WorkspaceClaims } from "./epic0-claim-shape";
+import { parseBootstrapClaims, parseWorkspaceClaims, type WorkspaceClaims } from "./workspace-claims";
 
 function localDatabase(origin: string) {
   if (!process.env.APP_ORIGIN) return null;
