@@ -1,21 +1,21 @@
 # Groundwork RBAC and JWT claim contract
 
-The local CRM uses Clerk session verification and Postgres row-level security. The workspace claim parser lives in `lib/workspace-claims.ts`.
+The local CRM verifies Clerk sessions on the server and uses Postgres row-level security (RLS) and current database grants to authorize requests. The workspace claim parser lives in [`lib/workspace-claims.ts`](../lib/workspace-claims.ts).
 
-## Existing application reference
+## Historical application reference
 
-The user supplied the `multi-tenant-document-analysis` prototype as a reference. Its live `neondb` database uses a restricted `app_user` role and transaction-local verified Clerk claims, but direct `projects` reads bypass tenant filtering because that table lacks RLS. Groundwork adds RLS to every tenant-owned table and tests direct reads of project child tables. The prototype itself was not modified.
+The `multi-tenant-document-analysis` prototype informed the original design. The earlier review found a restricted `app_user` role and transaction-local verified Clerk claims, with RLS absent from its `projects` table at the time. Groundwork tests direct reads of tenant-owned tables and project child tables.
 
 ## Identity and tenant model
 
 - One Clerk user represents one global Groundwork account. `app_users.clerk_user_id` maps it to a stable Groundwork user ID.
 - One Clerk Organization represents one Groundwork workspace. `workspaces.clerk_org_id` is unique and maps the active Organization to the stable workspace ID.
 - A system admin is a global user and needs no workspace. Workspace routes require an active Organization.
-- Workspace membership and project access are Groundwork records in Postgres. Clerk membership metadata is a compact projection used to mint claims, not an independent permission editor.
+- Postgres holds the authoritative workspace memberships and project grants. Clerk membership metadata carries the Groundwork role and version used in the session claims.
 
 ## Session claims
 
-Use Clerk's **session JWT**, not a separate custom JWT template. Clerk supplies signed `sub`, `sid`, and the active Organization's `org_id` and `org_role` claims. Groundwork adds only these small claims in the session token configuration:
+The server accepts Clerk **session JWTs**. It uses the signed `sub` and `sid` and reads the active Organization from either `org_id` and `org_role` or the compact `o.id` and `o.rol` fields. Groundwork's session token configuration adds these custom claims.
 
 ```json
 {
@@ -27,28 +27,29 @@ Use Clerk's **session JWT**, not a separate custom JWT template. Clerk supplies 
 }
 ```
 
-`gw_wid` and `gw_wr` must be present for an active workspace; absent values deny workspace access. The app accepts only expected role values and positive integer versions; missing or malformed claims deny access. The backend alone writes the public metadata. The values are visible to the signed-in user, so no secrets, API keys, customer data, or detailed project grants belong in them. Clerk recommends keeping custom claims small because its cookie has limited space. [Session claims](https://clerk.com/docs/guides/sessions/session-tokens), [customization](https://clerk.com/docs/guides/sessions/customize-session-tokens), [available shortcodes](https://clerk.com/docs/guides/sessions/jwt-templates)
+The normal workspace path requires `gw_wid`, a recognized `gw_wr`, and positive integer versions. The local workspace path treats a missing, null, or empty `gw_uv` as version 1 and still checks it against Postgres. When workspace claims cannot be parsed, the local CRM can use the bootstrap path below. Platform routes require an explicit positive integer `gw_uv` and boolean `gw_sa: true`. Groundwork publishes role metadata from the backend. Keep secrets, customer data, and detailed project grants out of the session claims. [Session claims](https://clerk.com/docs/guides/sessions/session-tokens), [customization](https://clerk.com/docs/guides/sessions/customize-session-tokens), [available shortcodes](https://clerk.com/docs/guides/sessions/jwt-templates)
 
-`org_role` controls Clerk Organization management. Groundwork uses `gw_wr` for application RBAC. In the initial mapping, workspace `owner` is Clerk `org:admin`; other workspace members can be Clerk `org:member` while Groundwork distinguishes `admin` and `member` with `gw_wr`. The existing project roles (`owner`, `admin`, `contributor`, `viewer`) and specialties (`agent`, `contractor`, `financing`, `analyst`) remain on `project_members`. Expanded role keys will follow the agreed permission matrix.
+Clerk's Organization role governs Clerk Organization permissions. Groundwork evaluates `gw_wr` against the database membership for its `owner`, `admin`, and `member` roles. Project roles (`owner`, `admin`, `contributor`, `viewer`), specialties (`agent`, `contractor`, `financing`, `analyst`), and grants live in Postgres.
 
 ## Server authorization sequence
 
-1. Verify the Clerk session JWT with Clerk's backend SDK and the configured origin. Never trust a decoded but unverified token or browser-supplied role.
-2. Resolve `sub` to `app_users.clerk_user_id`. Deny if the account is missing. Compare `gw_uv` and `gw_sa` with `app_users.authz_version` and `is_system_admin` before platform-admin actions.
-3. For `/app/:tenantId/*`, require `org_id`, `gw_wid`, and `gw_wr`. Load the workspace by stable ID or slug. Require its `clerk_org_id` to equal `org_id` and its ID to equal `gw_wid`.
-4. Load that user's active `workspace_members` row. Require its role and `authz_version` to match `gw_wr` and `gw_mv`. Then evaluate the action against the server-side workspace permission matrix.
-5. For a project resource, require its workspace ID to match the resolved workspace. Apply the server-side project permission matrix to the current `project_members` row and grants. Workspace override follows the agreed matrix.
-6. Audit sensitive decisions and mutations. UI visibility may use claims as a hint; every API and server-rendered data read applies the same server authorization sequence.
+1. Verify the Clerk session JWT on the server with the configured origin. The local CRM reads a bearer token from API requests or the Clerk session cookie. Token claims can inform authorization only after verification.
+2. Pass the verified claims to Postgres as transaction-local settings. `gw_actor_user_id()` resolves `sub` through `app_users.clerk_user_id` and checks the current user authorization version.
+3. For workspace data and actions, including `/api/data`, `/team`, and `/api/team/*`, require an active Organization. Postgres matches the workspace ID and Clerk Organization ID, then checks the actor's active membership, role, and membership version.
+4. For project pages under `/projects/[id]` and the project and property APIs, check visibility in the resolved workspace. Apply the current project role and grants or the workspace-manager override for the requested action.
+5. For `/admin` and `/api/admin/delete`, use the dedicated platform path. Postgres checks the signed admin claim against the current user record and authorization version. The audited dashboard and deletion functions can run for a system admin without workspace membership.
 
-The version comparison is deliberate. Clerk says updated custom claims may lag until the session token refreshes. When a role, membership, or system-admin grant changes, Groundwork increments the relevant Postgres `authz_version`, updates the matching Clerk metadata, and asks the client to refresh its token. A token with the old version is rejected immediately. If metadata synchronization fails, access stays denied until it is repaired. [Claim freshness](https://clerk.com/docs/guides/sessions/customize-session-tokens), [force refresh](https://clerk.com/docs/guides/sessions/force-token-refresh)
+## Workspace bootstrap and role synchronization
 
-Onboarding and invitation acceptance must create the Postgres membership, map the Clerk Organization, and publish the initial role/version metadata before the user's first protected request. Provisioning stays pending until those steps reconcile. Role changes and removals write an audit event in the same Postgres transaction as the version change, then synchronize Clerk metadata through a retryable job.
+On the bootstrap path, the CRM derives initial version-1 workspace claims from the verified Clerk Organization role. A Clerk Organization admin can bootstrap a new owner workspace. A Clerk Organization member can join an existing matching workspace. The database functions constrain provisioning and normal workspace access still requires a matching active membership. A removed member can return through the session recovery path after the server verifies a fresh Clerk membership created after the recorded removal.
+
+Workspace role changes and removals update Postgres and record an audit event in the same transaction. The request handler then publishes changed role metadata to Clerk or attempts to remove the Clerk membership. Organizations listed in `GROUNDWORK_LOCAL_PROTECTED_CLERK_ORGS` are protected from these Clerk-side changes. Postgres rejects stale role/version claims or removed memberships even if a Clerk update failed. When the workspace load returns 403, the client can call `POST /api/team/session` to republish the eligible membership projection and retry with a fresh token. [Force refresh](https://clerk.com/docs/guides/sessions/force-token-refresh)
 
 ## Scope of claims
 
 Do not put a list of projects or per-project permissions in the JWT. A user can belong to many projects, and project grants can change independently of a workspace role. The token identifies the active workspace and its role; Postgres checks the requested project's current access. This also keeps the claim payload small and supports immediate project revocation.
 
-## Required staging checks
+## Authorization regression checks
 
 - Missing, expired, invalid-signature, wrong-origin, or wrong-Organization token is denied.
 - A workspace role downgrade, member removal, and system-admin revocation deny an already-issued token before it refreshes.
@@ -59,8 +60,8 @@ Do not put a list of projects or per-project permissions in the JWT. A user can 
 
 ## Database isolation layer
 
-The staging migration `0002_groundwork_rls.sql` enables RLS on all 19 tables. `groundwork_app` is a NOLOGIN, NOBYPASSRLS role; the eventual runtime login must inherit it and must not own tables or have BYPASSRLS. Security-definer helpers verify the current Clerk user mapping, authorization versions, active Organization mapping, and workspace membership against Postgres before tenant rows become visible. Project child policies call the project-visibility helper directly; foreign keys do not propagate RLS. Legacy password/session tables have no app-role grants. The app role has SELECT only; writes require a later migration with action-specific policies after the server RBAC routes exist. Platform-admin reads across workspaces also require a separate, audited service path; a system-admin claim alone does not bypass tenant RLS on workspace tables. Set claim values with `set_config(..., true)` inside the same transaction as queries, only after verifying the Clerk JWT.
+Migration `0002_groundwork_rls.sql` introduced RLS and the restricted `groundwork_app` group. Migration `0005_crm_task_writes.sql` added `groundwork_crm_app`, which inherits `groundwork_app`. The local connection uses `groundwork_runtime_local` and checks that it can use the CRM group and that RLS is active. Keep the login separate from table ownership and roles with `BYPASSRLS`. The server sets verified claim values using `set_config(..., true)` in the same transaction as the queries.
 
-Run `node scripts/crm/test-rls-isolation.mjs` to test direct reads as the restricted role. This is defense in depth: route handlers must still enforce the permission matrix for each action.
+Project child tables have their own policies. Migration `0003_project_read_permissions.sql` narrowed direct reads of sensitive columns and project child rows. Later migrations added action-specific policies, grants, and database functions for CRM writes and permission-aware property and financial reads. Migration `0015_crm_system_admin.sql` added the audited cross-workspace functions `gw_crm_admin_snapshot` and `gw_crm_admin_delete`.
 
-The follow-up migration `0003_project_read_permissions.sql` narrows direct table grants. The runtime role cannot select `password_hash`, offer/underwriting columns on `properties`, or integration ciphertext. Contacts, tasks, team rows, analysis, and costing each require the relevant project read grant; a project viewer without those grants sees only the basic project row. Full financial and property detail reads will need dedicated, permission-aware server queries before the app data layer moves to Neon.
+Run `node scripts/crm/test-rls-isolation.mjs` to check isolation and permitted actions under the restricted database roles. The [README](../README.md#checks) lists the full local regression command.
