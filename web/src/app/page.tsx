@@ -1,4 +1,4 @@
-import LocalCrm from "./local-crm";
+import LocalCrm from "../features/workspace/local-crm";
 
 export const dynamic = "force-dynamic";
 

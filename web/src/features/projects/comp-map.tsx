@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import type { Comparable, PropertyProfile } from "../../../server/property-data/rentcast";
+import type { Comparable, PropertyProfile } from "../../server/property-data/rentcast";
 
 type Coordinate = { latitude: number | null | undefined; longitude: number | null | undefined };
 const valid = (point: Coordinate) =>
