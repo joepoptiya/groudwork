@@ -6,7 +6,7 @@ Updated 2026-12-23 UTC. Use this handoff for current repo guidance and dated ver
 
 - The Next.js CRM is maintained in this checkout. Older `~/Documents/Codex` checkouts are historical copies.
 - The local CRM runs on Next.js with Clerk Development and the isolated Neon `crm-local` branch (`br-blue-bar-afkbg2z1`). The branch started empty and has the 20 checked-in Postgres migrations. Integration keys belong to individual workspaces.
-- `pnpm dev` and `pnpm start` default to port 5173 and load the ignored `.dev.vars`. The configured Neon runtime role is `groundwork_runtime_local`. See the [README](../README.md) for setup and checks.
+- `pnpm dev` and `pnpm start` default to port 5173 and load the ignored `web/.dev.vars`. The configured Neon runtime role is `groundwork_runtime_local`. See the [README](../README.md) for setup and checks.
 - The former Groundwork CRM at `groundwork-investor-crm-2026.flutedsequoia4.chatgpt.site` (version 18) was permanently deleted from ChatGPT Sites on 2026-12-22 with explicit owner approval. At retirement, the former URL showed **Site not found**.
 - The separate private **Groundwork Epic 0 Staging** Site (version 13, source commit `079e1adf9413776e01f7a04c7e95adc29d829042`) was also permanently deleted from ChatGPT Sites on 2026-12-22 with explicit owner approval. Its former URL was `groundwork-epic0-staging-2026.flutedsequoia4.chatgpt.site/epic0`.
 - Both ChatGPT Sites were retired. Vercel remains the hosting proposal for a future pre-production and production deployment.

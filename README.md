@@ -7,13 +7,14 @@ Groundwork runs locally on Next.js with Clerk development sessions and the isola
 Use Node.js 22.13 or newer and pnpm 11.25.0. Install the pinned dependencies and start the local CRM.
 
 ```sh
+cd web
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173), sign in through Clerk, and select a Groundwork Organization. The build can also be run locally with `pnpm build` followed by `pnpm start`. Stop the dev server first to free port 5173.
 
-Both server commands load the existing ignored `.dev.vars` directly through Node. Keep development credentials out of Git. The local CRM uses these variables.
+Both server commands load the existing ignored `web/.dev.vars` directly through Node. Keep development credentials out of Git. The local CRM uses these variables.
 
 | Variable | Local value |
 | --- | --- |
@@ -27,7 +28,7 @@ Both server commands load the existing ignored `.dev.vars` directly through Node
 
 ## Checks
 
-Run `pnpm lint --max-warnings=0`, `pnpm build`, and the local regression scripts.
+From `web/`, run `pnpm lint --max-warnings=0`, `pnpm build`, and the local regression scripts.
 
 ```sh
 pnpm test
@@ -35,4 +36,4 @@ pnpm test
 
 ## Database history
 
-`pnpm db:generate` generates PostgreSQL migrations in `drizzle-postgres/`.
+From `web/`, `pnpm db:generate` generates PostgreSQL migrations in `web/drizzle-postgres/`.

@@ -1,5 +1,5 @@
 # Dependencies
-/node_modules/
+node_modules/
 /.pnp
 .pnp.*
 # Keep authored Yarn tooling if the project adopts Yarn.
@@ -10,14 +10,14 @@
 !/.yarn/versions/
 
 # Generated builds and framework state
-/dist/
-/.next/
-/out/
+dist/
+.next/
+out/
 next-env.d.ts
 *.tsbuildinfo
 
 # Test output
-/coverage/
+coverage/
 
 # Package-manager logs
 npm-debug.log*
