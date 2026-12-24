@@ -1,6 +1,6 @@
 # Groundwork RBAC and JWT claim contract
 
-The local CRM verifies Clerk sessions on the server and uses Postgres row-level security (RLS) and current database grants to authorize requests. The workspace claim parser lives in [`lib/auth/workspace-claims.ts`](../lib/auth/workspace-claims.ts).
+The local CRM verifies Clerk sessions on the server and uses Postgres row-level security (RLS) and current database grants to authorize requests. The workspace claim parser lives in [`src/server/auth/workspace-claims.ts`](../src/server/auth/workspace-claims.ts).
 
 ## Historical application reference
 
@@ -64,4 +64,4 @@ Migration `0002_groundwork_rls.sql` introduced RLS and the restricted `groundwor
 
 Project child tables have their own policies. Migration `0003_project_read_permissions.sql` narrowed direct reads of sensitive columns and project child rows. Later migrations added action-specific policies, grants, and database functions for CRM writes and permission-aware property and financial reads. Migration `0015_crm_system_admin.sql` added the audited cross-workspace functions `gw_crm_admin_snapshot` and `gw_crm_admin_delete`.
 
-Run `node scripts/crm/test-rls-isolation.mjs` to check isolation and permitted actions under the restricted database roles. The [README](../README.md#checks) lists the full local regression command.
+Run `node tests/test-rls-isolation.mjs` to check isolation and permitted actions under the restricted database roles. The [README](../README.md#checks) lists the full local regression command.
