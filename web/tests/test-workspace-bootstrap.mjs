@@ -26,7 +26,7 @@ try {
   for (const name of ['0000_empty_tomorrow_man.sql', '0001_whole_marvel_boy.sql',
     '0002_groundwork_rls.sql', '0003_project_read_permissions.sql',
     '0004_clerk_workspace_bootstrap.sql'])
-    await db.exec(await readFile(`${root}/drizzle-postgres/${name}`, 'utf8'));
+    await db.exec(await readFile(`${root}/src/server/db/migrations/${name}`, 'utf8'));
 
   const owner = { sub: 'user_new', org_id: 'org_new', gw_wid: 'org_new',
     gw_wr: 'owner', gw_uv: 1, gw_mv: 1 };

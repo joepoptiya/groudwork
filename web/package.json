@@ -13,7 +13,7 @@
     "start": "node scripts/run-local.mjs start --hostname localhost --port 5173",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "test": "node --test tests/*.mjs",
-    "db:generate": "drizzle-kit generate --config drizzle.pg.config.ts"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@clerk/backend": "^3.41.0",

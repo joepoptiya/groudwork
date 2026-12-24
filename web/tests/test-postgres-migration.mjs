@@ -3,7 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const directory = resolve("drizzle-postgres");
+const directory = resolve("src/server/db/migrations");
 const files = (await readdir(directory)).filter(name => /^\d{4}_.*\.sql$/.test(name)).sort();
 assert.ok(files.length >= 1, "Expected at least one Postgres migration");
 const pg = await PGlite.create("memory://");
