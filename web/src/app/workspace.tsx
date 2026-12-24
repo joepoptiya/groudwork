@@ -5,17 +5,9 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNo
 import { Building2, CalendarDays, Check, ChevronDown, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, MapPin, Menu, MoreHorizontal, Plus, Search, Settings2, SlidersHorizontal, TrendingUp, X } from "lucide-react";
 import SettingsPanel from "./settings-panel";
 import ThemeToggle from "../components/theme-toggle";
+import { formatDate, initials, money, shortMoney } from "../features/workspace/format";
+import { ACTIVE_STAGES, STAGES, placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task, type View } from "../features/workspace/records";
 
-type Property = { id: string; address: string; city: string; state: string; zip: string | null; property_type: string; stage: string; asking_price: number | null; offer_price: number | null; arv: number | null; rehab_cost: number | null; seller_id: string | null; notes: string | null; created_at: string; updated_at: string; project_role: "owner" | "admin" | "contributor" | "viewer" | null; project_specialty: string | null; project_grants: string | null };
-type Contact = { id: string; name: string; role: string; phone: string | null; email: string | null; company: string | null; notes: string | null; project_ids: string | null; created_at: string; updated_at: string };
-type Task = { id: string; title: string; due_date: string | null; status: string; property_id: string | null; contact_id: string | null; notes: string | null; created_at: string; updated_at: string };
-type Entity = "properties" | "contacts" | "tasks";
-type View = "overview" | "pipeline" | "properties" | "contacts" | "tasks" | "settings";
-type Item = Property | Contact | Task;
-type FormState = Record<string, string>;
-
-const STAGES = ["New lead", "Contacted", "Analyzing", "Offer made", "Under contract", "Closed", "Lost"];
-const ACTIVE_STAGES = STAGES.slice(0, 5);
 const NAV: { id: View; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "pipeline", label: "Deal pipeline", icon: TrendingUp },
@@ -24,11 +16,6 @@ const NAV: { id: View; label: string; icon: typeof Home }[] = [
   { id: "tasks", label: "Tasks", icon: ClipboardList },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
-const money = (value: number | null | undefined) => value == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-const shortMoney = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", style: "currency", currency: "USD", maximumFractionDigits: 1 }).format(value);
-const formatDate = (date: string | null) => date ? new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No due date";
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
-const placeholder = (entity: Entity): FormState => entity === "properties" ? { address: "", city: "", state: "", zip: "", property_type: "Single family", stage: "New lead", asking_price: "", offer_price: "", arv: "", rehab_cost: "", seller_id: "", notes: "" } : entity === "contacts" ? { name: "", role: "Seller", phone: "", email: "", company: "", project_id: "", notes: "" } : { title: "", due_date: "", status: "Open", property_id: "", contact_id: "", notes: "" };
 
 export default function Workspace({ displayName, email, workspaceName, role, localSession }: { displayName: string; email: string; workspaceName: string; role: "owner" | "admin" | "member"; localSession: { request: typeof fetch; accountControls: ReactNode } }) {
   const request = localSession.request;
