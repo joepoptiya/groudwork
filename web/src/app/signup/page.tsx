@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import LocalCrm from "../local-crm";
+import LocalCrm from "../../features/workspace/local-crm";
 
 export const dynamic = "force-dynamic";
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ __clerk_status?: string }> }) {

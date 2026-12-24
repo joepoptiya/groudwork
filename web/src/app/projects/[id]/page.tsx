@@ -1,4 +1,4 @@
-import PropertyDetails from "./property-details";
+import PropertyDetails from "../../../features/projects/property-details";
 import { getLocalProject } from "../../../server/data/project";
 import { notFound, redirect } from "next/navigation";
 import { canProject } from "../../../server/auth/project-access";

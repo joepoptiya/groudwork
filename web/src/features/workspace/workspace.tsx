@@ -3,16 +3,16 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { Building2, CalendarDays, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, Menu, MoreHorizontal, Settings2, TrendingUp, X } from "lucide-react";
-import ThemeToggle from "../components/theme-toggle";
-import ContactsScreen from "../features/contacts/contacts-screen";
-import PipelineScreen from "../features/pipeline/pipeline-screen";
-import ProjectsScreen from "../features/projects/projects-screen";
-import SettingsScreen from "../features/settings/settings-screen";
-import TasksScreen from "../features/tasks/tasks-screen";
-import { initials } from "../features/workspace/format";
-import OverviewScreen from "../features/workspace/overview-screen";
-import RecordModal from "../features/workspace/record-modal";
-import { ACTIVE_STAGES, placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task, type View } from "../features/workspace/records";
+import ThemeToggle from "../../components/theme-toggle";
+import ContactsScreen from "../contacts/contacts-screen";
+import PipelineScreen from "../pipeline/pipeline-screen";
+import ProjectsScreen from "../projects/projects-screen";
+import SettingsScreen from "../settings/settings-screen";
+import TasksScreen from "../tasks/tasks-screen";
+import { initials } from "./format";
+import OverviewScreen from "./overview-screen";
+import RecordModal from "./record-modal";
+import { ACTIVE_STAGES, placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task, type View } from "./records";
 
 const NAV: { id: View; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
