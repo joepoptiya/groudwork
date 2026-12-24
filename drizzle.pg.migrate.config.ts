@@ -5,7 +5,7 @@ if (!url) throw new Error("DATABASE_URL is required for the Postgres migration."
 
 export default defineConfig({
   out: "./drizzle-postgres",
-  schema: "./db/pg-schema.ts",
+  schema: "./src/server/db/pg-schema.ts",
   dialect: "postgresql",
   dbCredentials: { url },
 });

@@ -30,7 +30,7 @@ Both server commands load the existing ignored `.dev.vars` directly through Node
 Run `pnpm lint --max-warnings=0`, `pnpm build`, and the local regression scripts.
 
 ```sh
-for test in scripts/crm/test-*.mjs; do node "$test" || exit 1; done
+pnpm test
 ```
 
 ## Database history
