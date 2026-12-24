@@ -36,4 +36,4 @@ pnpm test
 
 ## Database history
 
-From `web/`, `pnpm db:generate` generates PostgreSQL migrations in `web/drizzle-postgres/`.
+From `web/`, `pnpm db:generate` generates PostgreSQL migrations in `web/src/server/db/migrations/`.

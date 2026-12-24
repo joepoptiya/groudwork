@@ -14,7 +14,7 @@ if (!connectionString.startsWith("postgresql://") && !connectionString.startsWit
 
 const child = spawn(
   process.execPath,
-  ["node_modules/drizzle-kit/bin.cjs", "migrate", "--config", "drizzle.pg.migrate.config.ts"],
+  ["node_modules/drizzle-kit/bin.cjs", "migrate", "--config", "drizzle.config.ts"],
   { stdio: "inherit", env: { ...process.env, DATABASE_URL: connectionString } },
 );
 

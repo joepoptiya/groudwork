@@ -17,9 +17,9 @@ async function asApp(claims, fn, role = 'groundwork_app') {
   } finally { await p.exec('ROLLBACK;'); }
 }
 try {
-  for (const f of ['0000_empty_tomorrow_man.sql','0001_whole_marvel_boy.sql']) await p.exec(await readFile(`${root}/drizzle-postgres/${f}`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0002_groundwork_rls.sql`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0003_project_read_permissions.sql`, 'utf8'));
+  for (const f of ['0000_empty_tomorrow_man.sql','0001_whole_marvel_boy.sql']) await p.exec(await readFile(`${root}/src/server/db/migrations/${f}`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0002_groundwork_rls.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0003_project_read_permissions.sql`, 'utf8'));
   await p.exec(`
     INSERT INTO workspaces(id,name,clerk_org_id,created_at) VALUES ('w1','One','org1','${t}'),('w2','Two','org2','${t}');
     INSERT INTO app_users(id,clerk_user_id,email,name,created_at,updated_at) VALUES ('u1','clerk1','a@example.test','A','${t}','${t}'),('u2','clerk2','b@example.test','B','${t}','${t}'),('u3','clerk3','c@example.test','C','${t}','${t}'),('u4','clerk4','d@example.test','D','${t}','${t}');
@@ -36,8 +36,8 @@ try {
     INSERT INTO realie_integrations(user_id,ciphertext,iv,last_four,updated_at) VALUES ('w1','secret','iv','1234','${t}'),('w2','secret','iv','1234','${t}');
     INSERT INTO audit_events(id,workspace_id,action,subject_type,created_at) VALUES ('a1','w1','test','project','${t}'),('a2','w2','test','project','${t}');
   `);
-  await p.exec(await readFile(`${root}/drizzle-postgres/0005_crm_task_writes.sql`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0006_workspace_integration_writes.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0005_crm_task_writes.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0006_workspace_integration_writes.sql`, 'utf8'));
   const insertTask = (id, workspace, project, contact) => p.query(
     "INSERT INTO tasks (id, user_id, title, status, property_id, contact_id, created_at, updated_at) VALUES ($1, $2, 'Fixture', 'Open', $3, $4, $5, $5) RETURNING id",
     [id, workspace, project, contact, t],
@@ -117,8 +117,8 @@ try {
       assert.deepEqual(await rows(`DELETE FROM ${table} WHERE user_id = 'w1' RETURNING user_id`), []);
     }, writeRole);
   }
-  await p.exec(await readFile(`${root}/drizzle-postgres/0007_crm_workspace_read.sql`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0008_crm_create_property.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0007_crm_workspace_read.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0008_crm_create_property.sql`, 'utf8'));
   await p.exec("UPDATE properties SET offer_price=1234, rehab_cost=456, seller_id='c1' WHERE id='p1'");
   await asApp(viewer, async () => {
     assert.deepEqual(await rows('SELECT id, offer_price, rehab_cost, seller_id FROM gw_crm_workspace_properties()'),
@@ -144,7 +144,7 @@ try {
   }, writeRole);
   for (const file of ['0009_crm_project_finance.sql', '0010_crm_property_enrichment.sql',
     '0011_crm_workspace_mutations.sql', '0012_crm_project_team.sql']) {
-    await p.exec(await readFile(`${root}/drizzle-postgres/${file}`, 'utf8'));
+    await p.exec(await readFile(`${root}/src/server/db/migrations/${file}`, 'utf8'));
   }
   await asApp(owner, async () => {
     assert.deepEqual(await rows(`SELECT gw_crm_change_property('p1','{"address":"Updated"}'::jsonb,'now') AS changed`), [{ changed: true }]);
@@ -163,7 +163,7 @@ try {
   }, writeRole);
   for (const file of ['0004_clerk_workspace_bootstrap.sql', '0013_crm_organization_join.sql',
     '0014_crm_workspace_team.sql', '0015_crm_system_admin.sql']) {
-    await p.exec(await readFile(`${root}/drizzle-postgres/${file}`, 'utf8'));
+    await p.exec(await readFile(`${root}/src/server/db/migrations/${file}`, 'utf8'));
   }
   await asApp(owner, async () => {
     assert.equal((await rows('SELECT count(*)::int AS total FROM gw_crm_workspace_team()'))[0].total, 3);
@@ -185,7 +185,7 @@ try {
   await asApp({ ...system, gw_uv: 2 }, async () => {
     await assert.rejects(() => rows("SELECT gw_crm_admin_snapshot('test-read-stale','now')"), { code: '42501' });
   }, writeRole);
-  await p.exec(await readFile(`${root}/drizzle-postgres/0016_crm_clerk_roles.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0016_crm_clerk_roles.sql`, 'utf8'));
   await asApp(owner, async () => {
     const result = await rows("SELECT role, member_version FROM gw_crm_change_workspace_role('u1','admin',true,'test-role','now')");
     assert.deepEqual(result, [{ role:'admin', member_version:2 }]);
@@ -198,9 +198,9 @@ try {
   await asApp({ ...c1, org_id:'org2' }, async () => {
     assert.deepEqual(await rows("SELECT role FROM gw_crm_role_projection()"), []);
   }, writeRole);
-  await p.exec(await readFile(`${root}/drizzle-postgres/0017_crm_verified_profile.sql`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0018_crm_workspace_display_name.sql`, 'utf8'));
-  await p.exec(await readFile(`${root}/drizzle-postgres/0019_crm_reinvited_member.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0017_crm_verified_profile.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0018_crm_workspace_display_name.sql`, 'utf8'));
+  await p.exec(await readFile(`${root}/src/server/db/migrations/0019_crm_reinvited_member.sql`, 'utf8'));
   await p.exec(`
     UPDATE public.app_users SET email='clerk+fixture@accounts.groundwork.invalid' WHERE id='u1';
     UPDATE public.workspaces SET name='New workspace' WHERE id='w1';
