@@ -2,17 +2,17 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
-import { Building2, CalendarDays, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, Menu, MoreHorizontal, Plus, Settings2, TrendingUp, X } from "lucide-react";
-import SettingsPanel from "./settings-panel";
+import { Building2, CalendarDays, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, Menu, MoreHorizontal, Settings2, TrendingUp, X } from "lucide-react";
 import ThemeToggle from "../components/theme-toggle";
 import ContactsScreen from "../features/contacts/contacts-screen";
 import PipelineScreen from "../features/pipeline/pipeline-screen";
 import ProjectsScreen from "../features/projects/projects-screen";
+import SettingsScreen from "../features/settings/settings-screen";
 import TasksScreen from "../features/tasks/tasks-screen";
 import { Field, Notes, SelectField } from "../features/workspace/form-fields";
-import { formatDate, initials, shortMoney } from "../features/workspace/format";
+import { initials } from "../features/workspace/format";
+import OverviewScreen from "../features/workspace/overview-screen";
 import { ACTIVE_STAGES, STAGES, placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task, type View } from "../features/workspace/records";
-import { PageHeading, PropertyRow, Stat } from "../features/workspace/shared";
 
 const NAV: { id: View; label: string; icon: typeof Home }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -180,13 +180,7 @@ export default function Workspace({ displayName, email, workspaceName, role, loc
         {notice && <div className="alert notice" role="status">{notice}<button aria-label="Dismiss" onClick={() => setNotice("")}><X size={16} /></button></div>}
         {!canWrite && <div className="alert notice">Your projects are read only. Ask a project admin for a contributor role to make changes.</div>}
 
-        {view === "overview" && <>
-          <section className="welcome"><div><div className="eyebrow"><span className="eyebrow-line" /> YOUR INVESTMENT HQ</div><h1>Good to see you, {firstName || "Investor"}<span className="period">.</span></h1><p>Here’s what’s happening across your deals today.</p></div>{canCreateProject && <button className="primary-button" onClick={() => openModal("properties")}><Plus size={18} /> Add project</button>}</section>
-          <section className="stat-grid" aria-label="Portfolio summary"><Stat icon={Building2} label="Active deals" value={String(activeDeals.length)} sub="In your pipeline" tone="blue" /><Stat icon={CircleDollarSign} label="Pipeline value" value={shortMoney(pipelineValue)} sub="Estimated value" tone="green" /><Stat icon={ContactRound} label="Contacts" value={String(contacts.length)} sub="In your network" tone="orange" /><Stat icon={ClipboardList} label="Open tasks" value={String(openTasks.length)} sub={overdue ? `${overdue} overdue` : "Nothing overdue"} tone="violet" /></section>
-          <div className="overview-grid"><section className="panel"><div className="panel-heading"><div><div className="section-kicker">DEAL FLOW</div><h2>Pipeline snapshot</h2></div><button className="text-button" onClick={() => switchView("pipeline")}>View pipeline</button></div><div className="stage-bars">{ACTIVE_STAGES.map((stage, index) => { const count = properties.filter(p => p.stage === stage).length; return <div className="stage-line" key={stage}><span className="stage-name">{stage}</span><div className="bar-track"><div className={`bar-fill bar-${index}`} style={{ width: `${activeDeals.length ? Math.max(count ? 8 : 0, count / activeDeals.length * 100) : 0}%` }} /></div><strong>{count}</strong></div>; })}</div>{properties.length === 0 && <div className="panel-empty">Your pipeline starts with your first property.</div>}</section>
-          <section className="panel activity-panel"><div className="panel-heading"><div><div className="section-kicker">NEXT UP</div><h2>Upcoming tasks</h2></div><button className="text-button" onClick={() => switchView("tasks")}>View all</button></div>{openTasks.length ? <div className="task-preview-list">{openTasks.slice(0, 4).map(task => <button className="task-preview" key={task.id} onClick={() => openModal("tasks", task)}><span className="task-check" /><span className="task-preview-copy"><strong>{task.title}</strong><small>{task.property_id ? propertyName(task.property_id) : task.contact_id ? contactName(task.contact_id) : "General task"}</small></span><span className={`due-chip ${task.due_date && task.due_date < new Date().toISOString().slice(0,10) ? "late" : ""}`}>{formatDate(task.due_date)}</span></button>)}</div> : <div className="empty-mini"><ClipboardList size={28} /><strong>Clear schedule</strong><span>Add a follow up so nothing slips through.</span><button className="secondary-button" onClick={() => openModal("tasks")}>Add task</button></div>}</section></div>
-          <section className="panel recent-panel"><div className="panel-heading"><div><div className="section-kicker">YOUR PORTFOLIO</div><h2>Recent properties</h2></div><button className="text-button" onClick={() => switchView("properties")}>View all properties</button></div>{properties.length ? <div className="property-row-list">{properties.slice(0, 4).map(p => <PropertyRow key={p.id} p={p} onClick={() => openProperty(p)} />)}</div> : <div className="empty-wide"><div className="empty-illustration"><Building2 size={36} /></div><strong>Your next deal starts here</strong><p>Add a property to track the numbers, stage, seller, and next steps.</p><button className="primary-button" onClick={() => openModal("properties")}><Plus size={17} /> Add your first property</button></div>}</section>
-        </>}
+        {view === "overview" && <OverviewScreen firstName={firstName} properties={properties} contacts={contacts} activeDeals={activeDeals} openTasks={openTasks} pipelineValue={pipelineValue} overdue={overdue} canCreateProject={canCreateProject} propertyName={propertyName} contactName={contactName} switchView={switchView} openProperty={openProperty} openModal={openModal} />}
 
         {view === "pipeline" && <PipelineScreen properties={properties} activeDeals={activeDeals} pipelineValue={pipelineValue} pipelineLayout={pipelineLayout} switchPipelineLayout={switchPipelineLayout} canCreateProject={canCreateProject} canChangeStage={canChangeStage} contactName={contactName} updateQuick={updateQuick} openProperty={openProperty} openModal={openModal} setForm={setForm} />}
 
@@ -195,7 +189,7 @@ export default function Workspace({ displayName, email, workspaceName, role, loc
         {view === "contacts" && <ContactsScreen filteredContacts={filteredContacts} query={query} setQuery={setQuery} openModal={openModal} />}
 
         {view === "tasks" && <TasksScreen filteredTasks={filteredTasks} openTasks={openTasks} query={query} setQuery={setQuery} propertyName={propertyName} contactName={contactName} updateQuick={updateQuick} openModal={openModal} />}
-        {view === "settings" && <><PageHeading kicker="INTEGRATIONS" title="Settings" description="Connect the property data sources behind your deal research." action={canCreateProject ? "Add project" : ""} onAction={() => openModal("properties")} /><SettingsPanel /></>}
+        {view === "settings" && <SettingsScreen canCreateProject={canCreateProject} openModal={openModal} />}
         {loading && <div className="loading-overlay">Loading your workspace...</div>}
       </main>
     </div>
