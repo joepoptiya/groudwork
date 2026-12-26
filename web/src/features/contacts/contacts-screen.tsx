@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ContactRound, Plus, MoreHorizontal, Search } from "lucide-react";
+import { ContactRound, Plus, Search } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,7 @@ export default function ContactsScreen({
             aria-label="Search contacts"  
           />
         </InputGroup>
-        <span className="ml-auto text-sm text-muted-foreground">{filteredContacts.length === 1 ? "contact" : "contacts"}</span>
+        <span className="ml-auto text-sm text-muted-foreground">{filteredContacts.length} {filteredContacts.length === 1 ? "contact" : "contacts"}</span>
       </div>
       
       <div className="overflow-hidden rounded-xl border border-border bg-card">

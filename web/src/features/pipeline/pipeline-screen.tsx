@@ -30,7 +30,7 @@ import {
   type Item,
   type Property,
 } from "../workspace/records";
-import { EmptyList, PageHeading } from "../workspace/shared";
+import { PageHeading } from "../workspace/shared";
 
 type Props = {
   properties: Property[];
