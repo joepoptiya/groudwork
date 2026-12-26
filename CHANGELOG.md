@@ -2,6 +2,17 @@
 
 The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release.
 
+## 0.5.1 — Structure plan
+
+- Documented the agreed route and folder structure, including workspace addresses.
+
+## 0.5.0 — Shared page frame
+
+- Added a new sidebar that shrinks to icons and becomes a slide-out menu on phones.
+- Made the top bar stay in place while scrolling.
+- Added a small footer with the copyright and version.
+- Moved Team into the sidebar for workspace owners and admins.
+
 ## 0.4.0 — Shared lists
 
 - Rebuilt the Projects, Contacts, Deals, and Tasks lists on one shared table with sorting and pages of 20.
