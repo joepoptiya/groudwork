@@ -2,6 +2,14 @@
 
 The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release.
 
+## 0.4.0 — Shared lists
+
+- Rebuilt the Projects, Contacts, Deals, and Tasks lists on one shared table with sorting and pages of 20.
+- Added links to projects from the address, and a clear button when a search finds nothing.
+- Combined open and completed tasks into one list with a To do, Completed, or All tasks filter.
+- Added an Overdue badge on tasks that uses your local date.
+- Set up shadcn/ui components with Groundwork colors in light and dark mode.
+
 ## 0.3.0 — Project work areas
 
 - Added Overview, Property Details, Tasks, Analysis, Costing, and Team sections to each project page at `/projects/[id]`.
