@@ -4,6 +4,7 @@
 
 - Read `docs/PROJECT-STATUS.md` for the current environment, verified progress, and next work.
 - Read `docs/RBAC-JWT-CONTRACT.md` before changing authentication, tenancy, or data access. Check status statements against code and live services because older notes may lag.
+- Read `docs/new-structure.md` before adding or moving routes, folders, or shared components.
 
 ## Product model
 
@@ -26,3 +27,4 @@
 - Make focused changes. For code changes, run `pnpm build` and tests relevant to the behavior changed, especially authentication, permissions, and migrations. Documentation-only changes do not need a build.
 - Update `docs/PROJECT-STATUS.md` after a milestone or a change in deployment, data, or architecture. Update `CHANGELOG.md` and the version in `web/package.json` on every push.
 - Report what changed, what was verified, and any remaining risk or unverified behavior.
+- When asked for a design, plan, mockup, or review, do not change code. Present it and wait for approval.

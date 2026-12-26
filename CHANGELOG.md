@@ -2,6 +2,10 @@
 
 The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release.
 
+## 0.5.1 — Structure plan
+
+- Documented the agreed route and folder structure, including workspace addresses.
+
 ## 0.5.0 — Shared page frame
 
 - Added a new sidebar that shrinks to icons and becomes a slide-out menu on phones.
