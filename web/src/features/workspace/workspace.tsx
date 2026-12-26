@@ -2,19 +2,18 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
-import { Building2, CalendarDays, CircleDollarSign, ClipboardList, ContactRound, Home, LayoutDashboard, Menu, MoreHorizontal, Settings2, TrendingUp, X } from "lucide-react";
-import ThemeToggle from "../../components/theme-toggle";
+import { Building2, ClipboardList, ContactRound, LayoutDashboard, Settings2, TrendingUp, Users, X, type LucideIcon } from "lucide-react";
+import { AppShell, type NavItem } from "@/components/app-shell";
 import ContactsScreen from "../contacts/contacts-screen";
 import PipelineScreen from "../pipeline/pipeline-screen";
 import ProjectsScreen from "../projects/projects-screen";
 import SettingsScreen from "../settings/settings-screen";
 import TasksScreen from "../tasks/tasks-screen";
-import { initials } from "./format";
 import OverviewScreen from "./overview-screen";
 import RecordModal from "./record-modal";
 import { ACTIVE_STAGES, placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task, type View } from "./records";
 
-const NAV: { id: View; label: string; icon: typeof Home }[] = [
+const NAV: { id: View; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "pipeline", label: "Deal pipeline", icon: TrendingUp },
   { id: "properties", label: "Projects", icon: Building2 },
@@ -47,8 +46,6 @@ export default function Workspace({ displayName, email, workspaceName, role, loc
   const [modal, setModal] = useState<{ entity: Entity; item?: Item } | null>(null);
   const [form, setForm] = useState<FormState>({});
   const [saving, setSaving] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [canCreateProject, setCanCreateProject] = useState(role !== "member");
   const workspaceManager = role === "owner" || role === "admin";
   const view = NAV.find(item => item.id === requestedView && (item.id !== "settings" || workspaceManager))?.id ?? "overview";
@@ -157,21 +154,28 @@ export default function Workspace({ displayName, email, workspaceName, role, loc
   const contactName = (id: string | null) => contacts.find(c => c.id === id)?.name || "—";
   const propertyName = (id: string | null) => properties.find(p => p.id === id)?.address || "—";
   const firstName = displayName.includes("@") ? displayName.split("@")[0] : displayName.split(" ")[0];
-  const switchView = (next: View) => { if (next === "settings" && !workspaceManager) return; setQuery(""); setFilter("All stages"); setMenuOpen(false); setAccountOpen(false); window.history.replaceState(null, "", next === "overview" ? "/" : `/?view=${next}`); };
+  const switchView = (next: View) => { if (next === "settings" && !workspaceManager) return; setQuery(""); setFilter("All stages"); window.history.replaceState(null, "", next === "overview" ? "/" : `/?view=${next}`); };
   const switchPipelineLayout = (next: "kanban" | "list") => { setPipelineLayout(next); try { window.localStorage.setItem("groundwork-pipeline-view", next); } catch { /* The view still changes for this page. */ } };
   const openProperty = (property: Property) => router.push(`/projects/${encodeURIComponent(property.id)}`);
 
-  return <div className="app-shell">
-    <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
-      <div className="brand"><span className="brand-mark"><Home size={21} strokeWidth={2.5} /></span><span className="brand-word">groundwork<span className="brand-dot">.</span><small>INVESTOR CRM</small></span></div>
-      <div className="sidebar-label">WORKSPACE</div>
-      <nav aria-label="Main navigation" className="nav-list">{NAV.filter(item => item.id !== "settings" || workspaceManager).map(item => <button key={item.id} className={`nav-item ${view === item.id ? "active" : ""}`} onClick={() => switchView(item.id)}><item.icon size={19} strokeWidth={1.9} /><span>{item.label}</span>{item.id === "tasks" && openTasks.length > 0 && <span className="nav-count">{openTasks.length}</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-icon"><CircleDollarSign size={19} /></div><strong>Stay on top of every deal</strong><p>Keep property details, people, and next steps in one place.</p></div><div className="account-wrap"><button type="button" className="account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="account-menu" onClick={() => setAccountOpen(!accountOpen)}><span className="avatar">{initials(firstName || "U")}</span><span className="account-copy"><strong>{firstName || "Investor"}</strong><span>{workspaceName}</span></span><MoreHorizontal size={18} /></button>{accountOpen && <div className="account-menu" id="account-menu"><div className="account-menu-heading">SIGNED IN AS · {role.toUpperCase()}</div><div className="account-menu-email" title={email}>{email}</div>{workspaceManager && <a href="/team" className="sign-out">Team &amp; invites</a>}{localSession.accountControls}</div>}</div></div>
-    </aside>
+    // Hiding a link is only a convenience. The server checks access on every request.
+  const nav: NavItem[] = NAV.filter(item => item.id !== "settings" || workspaceManager).map(item => ({
+    label: item.label, icon: item.icon, active: view === item.id,
+    href: item.id === "overview" ? "/" : `/?view=${item.id}`,
+    badge: item.id === "tasks" ? openTasks.length : undefined,
+    onSelect: () => switchView(item.id),
+  }));
+  if (workspaceManager) nav.splice(-1, 0, { label: "Team", icon: Users, href: "/team", reload: true });
 
-    <div className="main-area">
-      <header className="topbar"><button className="mobile-menu icon-button" aria-label="Open menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button><div className="breadcrumb">Workspace <span>/</span> <strong>{NAV.find(n => n.id === view)?.label}</strong></div><div className="top-actions"><ThemeToggle /><span className="today"><CalendarDays size={16} /> {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</span><div className="top-avatar">{initials(firstName || "U")}</div></div></header>
-      <main className="content">
+  return <AppShell
+    navLabel="Workspace"
+    nav={nav}
+    crumbs={[{ label: "Workspace" }, { label: NAV.find(item => item.id === view)?.label ?? "Overview" }]}
+    user={{ name: firstName || "Investor", detail: workspaceName }}
+    defaultOpen={typeof document === "undefined" || !document.cookie.includes("sidebar_state=false")}
+    accountMenu={<><div className="grid w-full gap-0.5"><strong>{displayName}</strong><span className="truncate text-muted-foreground" title={email}>{email}</span><span className="text-xs text-muted-foreground capitalize">Workspace {role}</span></div>{localSession.accountControls}</>}
+  >
+    <div className="content w-full">
         {error && <div className="alert error" role="alert">{error}<button aria-label="Dismiss" onClick={() => setError("")}><X size={16} /></button></div>}
         {notice && <div className="alert notice" role="status">{notice}<button aria-label="Dismiss" onClick={() => setNotice("")}><X size={16} /></button></div>}
         {!canWrite && <div className="alert notice">Your projects are read only. Ask a project admin for a contributor role to make changes.</div>}
@@ -187,9 +191,8 @@ export default function Workspace({ displayName, email, workspaceName, role, loc
         {view === "tasks" && <TasksScreen filteredTasks={filteredTasks} openTasks={openTasks} query={query} setQuery={setQuery} propertyName={propertyName} contactName={contactName} updateQuick={updateQuick} openModal={openModal} />}
         {view === "settings" && <SettingsScreen canCreateProject={canCreateProject} openModal={openModal} />}
         {loading && <div className="loading-overlay">Loading your workspace...</div>}
-      </main>
     </div>
 
     {modal && <RecordModal modal={modal} setModal={setModal} form={form} setForm={setForm} saveModal={saveModal} deleteItem={deleteItem} saving={saving} error={error} properties={properties} contacts={contacts} workspaceManager={workspaceManager} canChangeStage={canChangeStage} canEditAnalysis={canEditAnalysis} canEditCosting={canEditCosting} />}
-  </div>;
+  </AppShell>;
 }
