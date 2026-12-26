@@ -24,5 +24,5 @@
 - Work from this repository, not older copies under `~/Documents/Codex`.
 - The app lives in `web/`. Run every `pnpm` command from there. Shared docs stay in `docs/`.
 - Make focused changes. For code changes, run `pnpm build` and tests relevant to the behavior changed, especially authentication, permissions, and migrations. Documentation-only changes do not need a build.
-- Update `docs/PROJECT-STATUS.md` after a milestone or a change in deployment, data, or architecture. Update `CHANGELOG.md` and the visible version for releases.
+- Update `docs/PROJECT-STATUS.md` after a milestone or a change in deployment, data, or architecture. Update `CHANGELOG.md` and the version in `web/package.json` on every push.
 - Report what changed, what was verified, and any remaining risk or unverified behavior.
