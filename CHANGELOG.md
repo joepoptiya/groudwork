@@ -2,7 +2,12 @@
 
 The number in `package.json` is the application version shown in the site footer. Raise it on every push: the middle number for the first push of a new feature, the last number for every other push.
 
-## 0.6.0 — Workspace addresses
+## 0.6.2 — Sign-up links
+
+- Signing up from a workspace link now brings you back to that same page.
+- People who open a workspace they have not been invited to now see which email address they are signed in with, and what to ask for.
+
+## 0.6.1 — Workspace addresses
 
 - Gave every workspace its own address, such as `/w/your-workspace/projects`, so links can be shared and open the right workspace.
 - Moved Overview, Deal pipeline, Projects, Contacts, Tasks, Team, Settings, and project pages into one shared layout.

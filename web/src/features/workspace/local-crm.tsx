@@ -16,13 +16,18 @@ function FrontDoor({ signUp }: { signUp: boolean }) {
   const project = search.get("project");
   const view = search.get("view") ?? "";
   const page = project ? `/projects/${encodeURIComponent(project)}` : Object.hasOwn(OLD_VIEWS, view) ? OLD_VIEWS[view] : "";
-  const returnTo = project ? `/?project=${encodeURIComponent(project)}` : page ? `/?view=${view}` : "/";
+  // The workspace page someone was opening when they chose to sign up. Only addresses inside a workspace are accepted.
+  const asked = search.get("next") ?? "";
+  const next = /^\/w\/[^/?#\\]/.test(asked) ? asked : null;
+  const old = project ? `?project=${encodeURIComponent(project)}` : page ? `?view=${view}` : "";
+  const returnTo = next ?? `/${old}`;
   const isSystemAdmin = user?.publicMetadata.gw_system_admin === true;
   const slug = isSignedIn && organization?.id === orgId ? organization?.slug : null;
 
   useEffect(() => {
-    if (slug) window.location.replace(`/w/${encodeURIComponent(slug)}${page}`);
-  }, [slug, page]);
+    if (isSignedIn && next) window.location.replace(next);
+    else if (slug) window.location.replace(`/w/${encodeURIComponent(slug)}${page}`);
+  }, [isSignedIn, next, slug, page]);
 
   const signOut = <SignOutButton redirectUrl="/"><button className="secondary-button" type="button">Sign out</button></SignOutButton>;
   if (isSignedIn && isSystemAdmin && !orgId) {
@@ -36,8 +41,8 @@ function FrontDoor({ signUp }: { signUp: boolean }) {
     <h1>Groundwork CRM</h1>
     {!isLoaded || (isSignedIn && !isUserLoaded) ? <p role="status">Loading Clerk…</p>
       : !isSignedIn ? (signUp
-        ? <SignUp routing="hash" signInUrl="/" forceRedirectUrl={returnTo} />
-        : <SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl={returnTo} />)
+        ? <SignUp routing="hash" signInUrl={returnTo} forceRedirectUrl={returnTo} />
+        : <SignIn routing="hash" signUpUrl={next ? `/signup?next=${encodeURIComponent(next)}` : `/signup${old}`} forceRedirectUrl={returnTo} />)
       : <><div className="local-sign-in-actions">
           <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/w/:slug" afterCreateOrganizationUrl="/w/:slug" />
           {signOut}
