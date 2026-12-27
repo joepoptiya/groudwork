@@ -2,6 +2,11 @@
 
 The number in `package.json` is the application version shown in the site footer. Raise it on every push: the middle number for the first push of a new feature, the last number for every other push.
 
+## 0.6.3 — Design notes
+
+- Added the approved project statuses and contractor access design.
+- Added work tracking notes to come back to.
+
 ## 0.6.2 — Sign-up links
 
 - Signing up from a workspace link now brings you back to that same page.
