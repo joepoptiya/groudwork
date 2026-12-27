@@ -1,6 +1,6 @@
 "use client";
 
-import { ClerkProvider, SignIn, SignOutButton, useAuth, useOrganization, useOrganizationList } from "@clerk/react";
+import { ClerkProvider, SignIn, SignOutButton, useAuth, useOrganization, useOrganizationList, useUser } from "@clerk/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import WorkspaceFrame from "./workspace-frame";
@@ -20,13 +20,15 @@ function SignedIn({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   const pathname = usePathname();
   const search = useSearchParams().toString();
-  // After signing in, come back to this same address.
-  if (isLoaded && !isSignedIn) return <Card><SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl={search ? `${pathname}?${search}` : pathname} /></Card>;
+  // After signing in or up, come back to this same address.
+  const here = search ? `${pathname}?${search}` : pathname;
+  if (isLoaded && !isSignedIn) return <Card><SignIn routing="hash" signUpUrl={`/signup?next=${encodeURIComponent(here)}`} forceRedirectUrl={here} /></Card>;
   return children;
 }
 
 function FindWorkspace({ slug, children }: { slug: string; children: ReactNode }) {
   const { isLoaded, userMemberships } = useOrganizationList({ userMemberships: { pageSize: 50 } });
+  const email = useUser().user?.primaryEmailAddress?.emailAddress;
   const organizations: Organization[] = userMemberships?.data?.map(membership => membership.organization) ?? [];
   const match = organizations.find(organization => organization.slug === slug);
   // Keep the workspace once it is found, so the page stays open while Clerk refreshes its list.
@@ -38,6 +40,7 @@ function FindWorkspace({ slug, children }: { slug: string; children: ReactNode }
   if (!isLoaded || !userMemberships || userMemberships.isLoading || userMemberships.isFetching) return <Card><p role="status">Opening workspace…</p></Card>;
   return <Card>
     <p role="alert">This workspace does not exist, or you are not a member of it.</p>
+    {email && <p>You are signed in as <strong>{email}</strong>. If someone sent you this link, ask them to invite that email address.</p>}
     <OtherWorkspaces organizations={organizations} />
   </Card>;
 }
