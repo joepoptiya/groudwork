@@ -26,7 +26,7 @@ export default function WorkspaceFrame({ workspaceName, role, children }: { work
     page("Contacts", "/contacts", ContactRound),
     page("Tasks", "/tasks", ClipboardList, tasks.filter(task => task.status !== "Done").length),
     ...(workspaceManager ? [
-      { label: "Team", icon: Users, href: "/team", reload: true },
+      page("Team", "/team", Users),
       page("Settings", "/settings", Settings2),
     ] : []),
   ];

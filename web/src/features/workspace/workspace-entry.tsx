@@ -1,8 +1,8 @@
 "use client";
 
-import { ClerkProvider, SignIn, SignOutButton, useAuth, useOrganizationList } from "@clerk/react";
+import { ClerkProvider, SignIn, SignOutButton, useAuth, useOrganization, useOrganizationList } from "@clerk/react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import WorkspaceFrame from "./workspace-frame";
 import { WorkspaceProvider, type WorkspaceRole } from "./workspace-provider";
 
@@ -45,6 +45,7 @@ function FindWorkspace({ slug, children }: { slug: string; children: ReactNode }
 function OpenWorkspace({ organization, slug, others, children }: { organization: Organization; slug: string; others: Organization[]; children: ReactNode }) {
   const { getToken, orgId } = useAuth();
   const { setActive } = useOrganizationList();
+  const { organization: active } = useOrganization();
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState("");
   const organizationId = organization.id;
@@ -81,6 +82,16 @@ function OpenWorkspace({ organization, slug, others, children }: { organization:
     );
     return () => { cancelled = true; };
   }, []);
+
+  // If someone changes the slug on the Team page, move to the new address.
+  const currentSlug = active?.id === organizationId ? active.slug : null;
+  const slugSeen = useRef(false);
+  useEffect(() => {
+    if (currentSlug === slug) slugSeen.current = true;
+    else if (currentSlug && slugSeen.current) {
+      window.location.replace(window.location.href.replace(`/w/${encodeURIComponent(slug)}`, `/w/${encodeURIComponent(currentSlug)}`));
+    }
+  }, [currentSlug, slug]);
 
   if (error) return <Card><p role="alert">{error}</p><OtherWorkspaces organizations={others} /></Card>;
   if (!opened) return <Card><p role="status">Opening workspace…</p></Card>;

@@ -276,6 +276,7 @@ html[data-theme="dark"] .add-deal{background:#16283e;border-color:#3b5572;color:
 html[data-theme="dark"] .task-toggle{background:#172638;border-color:#7790ac}
 html[data-theme="dark"] .detail-alert.info,
 html[data-theme="dark"] .import-hint{background:#1b3151;border-color:#365477;color:#b9d2ff}
+html[data-theme="dark"] .detail-alert.info strong{color:#dbe7fb}
 html[data-theme="dark"] .detail-alert.warning{background:#41321e;border-color:#66512f;color:#f1d6a7}
 html[data-theme="dark"] .detail-alert.error,
 html[data-theme="dark"] .alert.error,

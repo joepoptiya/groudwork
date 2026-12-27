@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
 // Pages that used to live at /?view=...
-const OLD_VIEWS: Record<string, string> = { pipeline: "/pipeline", properties: "/projects", contacts: "/contacts", tasks: "/tasks", settings: "/settings" };
+const OLD_VIEWS: Record<string, string> = { pipeline: "/pipeline", properties: "/projects", contacts: "/contacts", tasks: "/tasks", team: "/team", settings: "/settings" };
 
 /** The front door: sign in or up, then go to the current workspace. */
 function FrontDoor({ signUp }: { signUp: boolean }) {

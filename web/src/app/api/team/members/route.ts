@@ -6,6 +6,35 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 
 export { updateLocalMember as POST, updateLocalMember as DELETE };
 
+type TeamRow = { user_id: string; name: string; email: string; role: string; can_create_projects: number };
+
+export async function GET(request: Request) {
+  const access = await getLocalWorkspaceContext(request);
+  if (access.status !== 200) return fail("Workspace access is unavailable.", access.status);
+  try {
+    const { sql, context } = openLocalWorkspaceDatabase(access.databaseUrl, access.claims);
+    const [, , manager, team] = await sql.transaction([...context(),
+      sql`SELECT public.gw_workspace_manager() AS allowed`, sql`SELECT * FROM public.gw_crm_workspace_team()`,
+    ], { readOnly: true });
+    if (!manager[0]?.allowed) return fail("Workspace admin access required.", 403);
+    const canManageOrganization = canManageLocalClerkOrganization(access.claims.org_id);
+    const clerkReady = canManageOrganization && process.env.CLERK_SECRET_KEY?.startsWith("sk_test_") === true;
+    const isOwner = access.claims.gw_wr === "owner";
+    return Response.json({
+      canManageOrganization,
+      canInvite: clerkReady,
+      members: (team as TeamRow[]).map(row => ({
+        id: row.user_id, name: row.name, email: row.email, role: row.role,
+        canCreateProjects: !!row.can_create_projects,
+        canManage: row.role === "member" || (row.role === "admin" && isOwner),
+        canChangeRole: clerkReady && isOwner,
+      })),
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return fail("Could not load the team.", 503);
+  }
+}
+
 async function updateLocalMember(request: Request) {
   if (!sameOrigin(request)) return fail("Invalid request origin.", 403);
   const access = await getLocalWorkspaceContext(request);

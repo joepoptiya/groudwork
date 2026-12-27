@@ -1,6 +1,15 @@
 # Groundwork versions
 
-The number in `package.json` is the application version shown in the site footer. Bump it for each published feature or fix release.
+The number in `package.json` is the application version shown in the site footer. Raise it on every push: the middle number for the first push of a new feature, the last number for every other push.
+
+## 0.6.0 — Workspace addresses
+
+- Gave every workspace its own address, such as `/w/your-workspace/projects`, so links can be shared and open the right workspace.
+- Moved Overview, Deal pipeline, Projects, Contacts, Tasks, Team, Settings, and project pages into one shared layout.
+- Signing in from a workspace link now returns you to that same page.
+- Sent old addresses to their new pages.
+- Kept two workspaces open in different tabs from mixing.
+- Showed a clear message when a workspace does not exist or you are not a member.
 
 ## 0.5.1 — Structure plan
 
