@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type CostItem = { id: string; category: string; description: string; quantity: number; unit_cost: number };
 type Form = { category: string; description: string; quantity: string; unitCost: string };
@@ -10,6 +11,7 @@ const categories = ["Renovation", "Acquisition", "Holding", "Selling", "Other"];
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 
 export default function ProjectCosting({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const { request } = useWorkspace();
   const [items, setItems] = useState<CostItem[]>([]);
   const [form, setForm] = useState<Form>(empty);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -19,12 +21,12 @@ export default function ProjectCosting({ projectId, canEdit }: { projectId: stri
   const [notice, setNotice] = useState("");
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/costing`;
   const load = useCallback((signal?: AbortSignal) =>
-    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+    request(endpoint, { cache: "no-store", signal }).then(async response => {
       const data = await response.json() as { items?: CostItem[]; error?: string };
       if (!response.ok) throw new Error(data.error || "Could not load costing.");
       if (signal?.aborted) return;
       setItems(data.items || []); setLoading(false);
-    }), [endpoint]);
+    }), [endpoint, request]);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal).catch(reason => {
@@ -38,7 +40,7 @@ export default function ProjectCosting({ projectId, canEdit }: { projectId: stri
   const send = async (body: Record<string, unknown>) => {
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await request(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save cost item.");
       await load(); setNotice("Costing updated."); return true;

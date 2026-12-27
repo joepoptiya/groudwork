@@ -1,7 +1,7 @@
 import { refreshLocalProperty } from "../../../../server/property-data/enrichment";
 import { getLocalProject } from "../../../../server/data/project";
 import { sameOrigin } from "../../../../server/auth/request";
-import { canProject } from "../../../../server/auth/project-access";
+import { canProject, projectPermissions } from "../../../../server/auth/project-access";
 import type { PropertyProfile } from "../../../../server/property-data/rentcast";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: Context) {
       try { profile = JSON.parse(row.data_json) as PropertyProfile; } catch { /* Reload is available. */ }
     }
     if (profile && !canProject(access, "view_analysis")) profile = { ...profile, valuation: null };
-    return json({ property, access, enrichment: row
+    return json({ property, permissions: projectPermissions(access), enrichment: row
       ? { status: row.status, message: row.message, fetchedAt: row.fetched_at, updatedAt: row.updated_at, profile }
       : null });
   } catch {

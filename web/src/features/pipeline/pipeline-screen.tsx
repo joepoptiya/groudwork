@@ -31,6 +31,7 @@ import {
   type Property,
 } from "../workspace/records";
 import { PageHeading } from "../workspace/shared";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type Props = {
   properties: Property[];
@@ -52,12 +53,13 @@ type Props = {
 };
 
 export default function PipelineScreen({ properties, activeDeals, pipelineValue, pipelineLayout, switchPipelineLayout, canCreateProject, canChangeStage, contactName, updateQuick, openProperty, openModal, setForm }: Props) {
+  const { projectHref } = useWorkspace();
   // Missing amounts and sellers sort last in either direction.
   const columns = useMemo<DataTableColumn<Property>[]>(() => [
     {
       id: "property", header: "Property", accessorFn: p => p.address, sortFn: "text",
       cell: ({ row: { original: p } }) => <div>
-        <Link href={`/projects/${encodeURIComponent(p.id)}`} className="font-medium text-foreground underline-offset-4 hover:underline">{p.address}</Link>
+        <Link href={projectHref(p.id)} className="font-medium text-foreground underline-offset-4 hover:underline">{p.address}</Link>
         <div className="text-xs text-muted-foreground">{p.city}, {p.state}{p.zip ? ` ${p.zip}` : ""} · {p.property_type}</div>
       </div>,
     },
@@ -72,7 +74,7 @@ export default function PipelineScreen({ properties, activeDeals, pipelineValue,
     { id: "seller", header: "Seller", accessorFn: p => p.seller_id ? contactName(p.seller_id) : undefined, sortFn: "text", sortUndefined: "last", cell: ({ row }) => contactName(row.original.seller_id) },
     { id: "updated", header: "Updated", accessorFn: p => new Date(p.updated_at).getTime(), sortFn: "basic", cell: ({ row }) => new Date(row.original.updated_at).toLocaleDateString() },
     { id: "edit", header: "", enableSorting: false, cell: ({ row: { original: p } }) => <Button variant="outline" size="sm" aria-label={`Edit ${p.address}`} onClick={() => openModal("properties", p)}>Edit</Button> },
-  ], [canChangeStage, contactName, openModal, updateQuick]);
+  ], [canChangeStage, contactName, openModal, projectHref, updateQuick]);
 
   return <>
     <PageHeading kicker="DEAL MANAGEMENT" title="Deal pipeline" description="See where every opportunity stands and move deals forward." action={canCreateProject ? "Add project" : ""} onAction={() => openModal("properties")} />

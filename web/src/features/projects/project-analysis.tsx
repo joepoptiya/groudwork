@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type Analysis = { purchase_price: number | null; arv: number | null; closing_costs: number; holding_costs: number; selling_cost_percent: number; financing_costs: number; other_costs: number };
 type Property = { asking_price: number | null; offer_price: number | null; arv: number | null; rehab_cost: number | null };
@@ -20,6 +21,7 @@ const fields: { key: keyof Analysis; label: string; note?: string }[] = [
 ];
 
 export default function ProjectAnalysis({ projectId, canEdit, canOpenCosting, onCosting }: { projectId: string; canEdit: boolean; canOpenCosting: boolean; onCosting: () => void }) {
+  const { request } = useWorkspace();
   const [form, setForm] = useState<Form>(empty);
   const [property, setProperty] = useState<Property | null>(null);
   const [costing, setCosting] = useState<Costing>({ renovation_lines: 0, renovation: 0, acquisition: 0, holding: 0, selling: 0, other: 0 });
@@ -29,14 +31,14 @@ export default function ProjectAnalysis({ projectId, canEdit, canOpenCosting, on
   const [notice, setNotice] = useState("");
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/analysis`;
   const load = useCallback((signal?: AbortSignal) =>
-    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+    request(endpoint, { cache: "no-store", signal }).then(async response => {
       const data = await response.json() as { property?: Property; analysis?: Analysis | null; costing?: Costing; error?: string };
       if (!response.ok || !data.property) throw new Error(data.error || "Could not load analysis.");
       if (signal?.aborted) return;
       setProperty(data.property); setCosting(data.costing || { renovation_lines: 0, renovation: 0, acquisition: 0, holding: 0, selling: 0, other: 0 });
       if (data.analysis) setForm(Object.fromEntries(Object.entries(data.analysis).filter(([key]) => key in empty).map(([key, value]) => [key, value == null ? "" : String(value)])) as Form);
       setLoading(false);
-    }), [endpoint]);
+    }), [endpoint, request]);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal).catch(reason => {
@@ -50,7 +52,7 @@ export default function ProjectAnalysis({ projectId, canEdit, canOpenCosting, on
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const response = await request(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save analysis.");
       setNotice("Flip analysis saved."); await load();

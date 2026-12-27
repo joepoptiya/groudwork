@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { X } from "lucide-react";
 import RecordModal from "./record-modal";
 import { placeholder, type Contact, type Entity, type FormState, type Item, type Property, type Task } from "./records";
@@ -9,6 +9,13 @@ import { placeholder, type Contact, type Entity, type FormState, type Item, type
 export type WorkspaceRole = "owner" | "admin" | "member";
 
 type WorkspaceValue = {
+  /** Where this workspace's pages start, such as /w/joes-homes. */
+  base: string;
+  projectHref: (id: string) => string;
+  /** Like fetch, but always for this page's workspace. */
+  request: typeof fetch;
+  /** Loads the records again and returns the latest projects. */
+  refresh: () => Promise<Property[] | void>;
   properties: Property[];
   contacts: Contact[];
   tasks: Task[];
@@ -44,10 +51,10 @@ type ContentValue = {
 const ContentContext = createContext<ContentValue | null>(null);
 
 /** Loads and saves the workspace's records. Hiding a button is only a convenience: the server checks every request. */
-export function WorkspaceProvider({ role, request, children }: { role: WorkspaceRole; request: typeof fetch; children: ReactNode }) {
+export function WorkspaceProvider({ slug, role, request, children }: { slug: string; role: WorkspaceRole; request: typeof fetch; children: ReactNode }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const editPropertyId = searchParams.get("editProperty");
+  const base = `/w/${encodeURIComponent(slug)}`;
+  const projectHref = useCallback((id: string) => `${base}/projects/${encodeURIComponent(id)}`, [base]);
   const [properties, setProperties] = useState<Property[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -109,19 +116,12 @@ export function WorkspaceProvider({ role, request, children }: { role: Workspace
     }
     setForm(base); setModal({ entity, item }); setError("");
   };
-  const openRequestedProperty = useEffectEvent((property: Property) => {
-    if (!modal) openModal("properties", property);
-  });
 
   useEffect(() => {
     const controller = new AbortController();
-    void refresh(controller.signal).then(loaded => {
-      if (controller.signal.aborted || !editPropertyId) return;
-      const property = loaded?.find(item => item.id === editPropertyId);
-      if (property) openRequestedProperty(property);
-    });
+    void refresh(controller.signal);
     return () => controller.abort();
-  }, [refresh, editPropertyId]);
+  }, [refresh]);
 
   const saveModal = async (event: FormEvent) => {
     event.preventDefault(); if (!modal) return;
@@ -130,13 +130,7 @@ export function WorkspaceProvider({ role, request, children }: { role: Workspace
       const saved = await mutate(modal.entity, modal.item ? "update" : "create", form, modal.item?.id);
       setNotice(`${modal.entity === "properties" ? "Property" : modal.entity === "contacts" ? "Contact" : "Task"} saved.`);
       setModal(null);
-      if (modal.entity === "properties") {
-        if (!modal.item && saved.id) router.push(`/projects/${encodeURIComponent(saved.id)}`);
-        else if (modal.item) {
-          const returnTo = searchParams.get("returnTo");
-          if (returnTo?.startsWith("/projects/") && !returnTo.startsWith("//")) router.push(returnTo);
-        }
-      }
+      if (modal.entity === "properties" && !modal.item && saved.id) router.push(projectHref(saved.id));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save changes."); }
     finally { setSaving(false); }
   };
@@ -158,7 +152,7 @@ export function WorkspaceProvider({ role, request, children }: { role: Workspace
   const contactName = (id: string | null) => contacts.find(c => c.id === id)?.name || "—";
   const propertyName = (id: string | null) => properties.find(p => p.id === id)?.address || "—";
 
-  return <WorkspaceContext value={{ properties, contacts, tasks, workspaceManager, canCreateProject, canChangeStage, propertyName, contactName, setForm, openModal, updateQuick }}>
+  return <WorkspaceContext value={{ base, projectHref, request, refresh: () => refresh(), properties, contacts, tasks, workspaceManager, canCreateProject, canChangeStage, propertyName, contactName, setForm, openModal, updateQuick }}>
     <ContentContext value={{
       loading, error, notice, canWrite,
       clearError: () => setError(""),

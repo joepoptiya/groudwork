@@ -1,7 +1,7 @@
 "use client";
 
 import { ClerkProvider, SignIn, SignOutButton, useAuth, useOrganizationList } from "@clerk/react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import WorkspaceFrame from "./workspace-frame";
 import { WorkspaceProvider, type WorkspaceRole } from "./workspace-provider";
@@ -19,8 +19,9 @@ export default function WorkspaceEntry({ publishableKey, slug, children }: { pub
 function SignedIn({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   // After signing in, come back to this same address.
-  if (isLoaded && !isSignedIn) return <Card><SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl={pathname} /></Card>;
+  if (isLoaded && !isSignedIn) return <Card><SignIn routing="hash" signUpUrl="/signup" forceRedirectUrl={search ? `${pathname}?${search}` : pathname} /></Card>;
   return children;
 }
 
@@ -83,8 +84,8 @@ function OpenWorkspace({ organization, slug, others, children }: { organization:
 
   if (error) return <Card><p role="alert">{error}</p><OtherWorkspaces organizations={others} /></Card>;
   if (!opened) return <Card><p role="status">Opening workspace…</p></Card>;
-  return <WorkspaceProvider role={opened.role} request={request}>
-    <WorkspaceFrame slug={slug} workspaceName={organization.name || opened.name} role={opened.role}>{children}</WorkspaceFrame>
+  return <WorkspaceProvider slug={slug} role={opened.role} request={request}>
+    <WorkspaceFrame workspaceName={organization.name || opened.name} role={opened.role}>{children}</WorkspaceFrame>
   </WorkspaceProvider>;
 }
 

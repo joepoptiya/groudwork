@@ -9,6 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { money } from "../workspace/format";
 import { STAGES, type Entity, type Item, type Property } from "../workspace/records";
 import { PageHeading } from "../workspace/shared";
+import { useWorkspace } from "../workspace/workspace-provider";
 import StageBadge from "./stage-badge";
 
 type Props = {
@@ -24,12 +25,13 @@ type Props = {
 };
 
 export default function ProjectsScreen({ filteredProperties, query, setQuery, filter, setFilter, canCreateProject, contactName, openProperty, openModal }: Props) {
+  const { projectHref } = useWorkspace();
   // Missing amounts and sellers sort last in either direction.
   const columns = useMemo<DataTableColumn<Property>[]>(() => [
     {
       id: "property", header: "Property", accessorFn: p => p.address, sortFn: "text",
       cell: ({ row: { original: p } }) => <div>
-        <Link href={`/projects/${encodeURIComponent(p.id)}`} className="font-medium text-foreground underline-offset-4 hover:underline">{p.address}</Link>
+        <Link href={projectHref(p.id)} className="font-medium text-foreground underline-offset-4 hover:underline">{p.address}</Link>
         <div className="text-xs text-muted-foreground">{p.city}, {p.state} · {p.property_type}</div>
       </div>,
     },
@@ -38,7 +40,7 @@ export default function ProjectsScreen({ filteredProperties, query, setQuery, fi
     { id: "arv", header: "ARV", accessorFn: p => p.arv ?? undefined, sortFn: "basic", sortUndefined: "last", cell: ({ row }) => <span className="tabular-nums">{money(row.original.arv)}</span> },
     { id: "seller", header: "Seller", accessorFn: p => p.seller_id ? contactName(p.seller_id) : undefined, sortFn: "text", sortUndefined: "last", cell: ({ row }) => contactName(row.original.seller_id) },
     { id: "updated", header: "Updated", accessorFn: p => new Date(p.updated_at).getTime(), sortFn: "basic", cell: ({ row }) => new Date(row.original.updated_at).toLocaleDateString() },
-  ], [contactName]);
+  ], [contactName, projectHref]);
   const filtering = !!query || filter !== "All stages";
 
   return <>

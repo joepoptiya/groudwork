@@ -8,11 +8,10 @@ import { AppShell, type NavItem } from "@/components/app-shell";
 import { useWorkspace, WorkspaceContent, type WorkspaceRole } from "./workspace-provider";
 
 /** The sidebar, top bar and footer around every workspace page. */
-export default function WorkspaceFrame({ slug, workspaceName, role, children }: { slug: string; workspaceName: string; role: WorkspaceRole; children: ReactNode }) {
-  const { tasks, workspaceManager } = useWorkspace();
+export default function WorkspaceFrame({ workspaceName, role, children }: { workspaceName: string; role: WorkspaceRole; children: ReactNode }) {
+  const { base, properties, tasks, workspaceManager, projectHref } = useWorkspace();
   const { user } = useUser();
   const pathname = usePathname();
-  const base = `/w/${slug}`;
   const displayName = user?.fullName || user?.firstName || "Investor";
   const email = user?.primaryEmailAddress?.emailAddress || "";
 
@@ -32,10 +31,16 @@ export default function WorkspaceFrame({ slug, workspaceName, role, children }: 
     ] : []),
   ];
 
+  const current = nav.find(item => item.active);
+  const project = properties.find(property => pathname === projectHref(property.id));
+  const crumbs = [{ label: workspaceName, href: base }, { label: current?.label ?? "Overview", href: current?.href }];
+  if (project) crumbs.push({ label: project.address, href: undefined });
+
   return <AppShell
+    homeHref={base}
     navLabel="Workspace"
     nav={nav}
-    crumbs={[{ label: workspaceName, href: base }, { label: nav.find(item => item.active)?.label ?? "Overview" }]}
+    crumbs={crumbs}
     user={{ name: displayName.split(" ")[0], detail: workspaceName }}
     defaultOpen={typeof document === "undefined" || !document.cookie.includes("sidebar_state=false")}
     accountMenu={<>

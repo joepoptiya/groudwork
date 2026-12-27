@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type Member = { user_id: string; name: string; email: string; role: string | null; specialty: string | null; grants_json: string | null };
 const grants = [
@@ -11,16 +12,17 @@ const grants = [
 ];
 
 export default function ProjectTeam({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+  const { request } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const load = useCallback((signal?: AbortSignal) =>
-    fetch(`/api/projects/${encodeURIComponent(projectId)}/team`, { cache: "no-store", signal }).then(async response => {
+    request(`/api/projects/${encodeURIComponent(projectId)}/team`, { cache: "no-store", signal }).then(async response => {
       const data = await response.json() as { members?: Member[]; error?: string };
       if (!response.ok) throw new Error(data.error || "Could not load project team.");
       if (signal?.aborted) return;
       setMembers(data.members || []); setLoading(false);
-    }), [projectId]);
+    }), [projectId, request]);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal).catch(reason => {
@@ -39,6 +41,7 @@ export default function ProjectTeam({ projectId, canManage }: { projectId: strin
 }
 
 function MemberRow({ member, projectId, canManage, reload, onError }: { member: Member; projectId: string; canManage: boolean; reload: () => Promise<void>; onError: (value: string) => void }) {
+  const { request } = useWorkspace();
   const [role, setRole] = useState(member.role || "viewer");
   const [specialty, setSpecialty] = useState(member.specialty || "");
   const [selected, setSelected] = useState<string[]>(() => { try { return JSON.parse(member.grants_json || "[]") as string[]; } catch { return []; } });
@@ -47,7 +50,7 @@ function MemberRow({ member, projectId, canManage, reload, onError }: { member: 
     if (role === "owner" && member.role !== "owner" && !window.confirm(`Transfer project ownership to ${member.name}?`)) return;
     setBusy(true); onError("");
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/team`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: member.user_id, role, specialty: role === "contributor" ? specialty : null, grants: role === "viewer" ? selected.filter(item => item.startsWith("view_")) : selected }) });
+      const response = await request(`/api/projects/${encodeURIComponent(projectId)}/team`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: member.user_id, role, specialty: role === "contributor" ? specialty : null, grants: role === "viewer" ? selected.filter(item => item.startsWith("view_")) : selected }) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save access.");
       await reload();
@@ -58,7 +61,7 @@ function MemberRow({ member, projectId, canManage, reload, onError }: { member: 
     if (!window.confirm(`Remove ${member.name} from this project?`)) return;
     setBusy(true); onError("");
     try {
-      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/team`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: member.user_id }) });
+      const response = await request(`/api/projects/${encodeURIComponent(projectId)}/team`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: member.user_id }) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not remove access.");
       await reload();

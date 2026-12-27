@@ -17,7 +17,7 @@ function savedLayout(): Layout {
 }
 
 export default function PipelinePage() {
-  const { properties, canCreateProject, canChangeStage, contactName, updateQuick, openModal, setForm } = useWorkspace();
+  const { projectHref, properties, canCreateProject, canChangeStage, contactName, updateQuick, openModal, setForm } = useWorkspace();
   const router = useRouter();
   const [layout, setLayout] = useState<Layout>(savedLayout);
   const activeDeals = properties.filter(property => ACTIVE_STAGES.includes(property.stage));
@@ -36,7 +36,7 @@ export default function PipelinePage() {
     canChangeStage={canChangeStage}
     contactName={contactName}
     updateQuick={updateQuick}
-    openProperty={property => router.push(`/projects/${encodeURIComponent(property.id)}`)}
+    openProperty={property => router.push(projectHref(property.id))}
     openModal={openModal}
     setForm={setForm}
   />;

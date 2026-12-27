@@ -6,7 +6,7 @@ import ProjectsScreen from "@/features/projects/projects-screen";
 import { useWorkspace } from "@/features/workspace/workspace-provider";
 
 export default function ProjectsPage() {
-  const { properties, canCreateProject, contactName, openModal } = useWorkspace();
+  const { projectHref, properties, canCreateProject, contactName, openModal } = useWorkspace();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All stages");
@@ -22,7 +22,7 @@ export default function ProjectsPage() {
     setFilter={setFilter}
     canCreateProject={canCreateProject}
     contactName={contactName}
-    openProperty={property => router.push(`/projects/${encodeURIComponent(property.id)}`)}
+    openProperty={property => router.push(projectHref(property.id))}
     openModal={openModal}
   />;
 }
