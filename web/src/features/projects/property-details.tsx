@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { Building2, CalendarDays, CircleDollarSign, Home, MapPin, RefreshCw, Ruler, Settings2 } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Building2, CalendarDays, CircleDollarSign, MapPin, RefreshCw, Ruler, Settings2, type LucideIcon } from "lucide-react";
+import type { ProjectPermissions } from "../../server/auth/project-access";
 import type { PropertyProfile, Comparable } from "../../server/property-data/rentcast";
 import CompMap from "./comp-map";
-import ThemeToggle from "../../components/theme-toggle";
+import { useWorkspace } from "../workspace/workspace-provider";
 import ProjectTeam from "./project-team";
 import ProjectTasks from "./project-tasks";
 import ProjectAnalysis from "./project-analysis";
@@ -18,21 +19,25 @@ type Deal = {
   notes: string | null; seller_name: string | null; seller_email: string | null; seller_phone: string | null;
 };
 type Enrichment = { status: string; message: string | null; fetchedAt: string | null; updatedAt: string; profile: PropertyProfile | null };
-type ResponseData = { property?: Deal; enrichment?: Enrichment | null; error?: string; code?: string };
+type ResponseData = { property?: Deal; permissions?: ProjectPermissions; enrichment?: Enrichment | null; error?: string; code?: string };
 const dollars = (value: number | null | undefined) => value == null ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 const amount = (value: number | null | undefined) => value == null ? "Not available" : new Intl.NumberFormat("en-US").format(value);
 const date = (value: string | null | undefined) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Not available";
 const featureLabel = (key: string) => key.replace(/([A-Z])/g, " $1").replace(/^./, char => char.toUpperCase());
 type Tab = "overview" | "property" | "tasks" | "analysis" | "costing" | "team";
-type Props = { id: string; canWrite: boolean; canRefresh: boolean; canViewTasks: boolean; canEditTasks: boolean; canViewAnalysis: boolean; canEditAnalysis: boolean; canViewCosting: boolean; canEditCosting: boolean; canViewTeam: boolean; canConfigure: boolean; canManageTeam: boolean };
 
-export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks, canEditTasks, canViewAnalysis, canEditAnalysis, canViewCosting, canEditCosting, canViewTeam, canConfigure, canManageTeam }: Props) {
+export default function PropertyDetails({ id }: { id: string }) {
+  const { base, properties, request, refresh, openModal } = useWorkspace();
+  const [can, setCan] = useState<ProjectPermissions | null>(null);
   const [deal, setDeal] = useState<Deal | null>(null);
   const [enrichment, setEnrichment] = useState<Enrichment | null>(null);
   const [keyConfigured, setKeyConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  // The server decides what this person may do and checks again on every request. This only shows or hides things.
+  const canWrite = !!can?.editProperty, canRefresh = !!can?.refresh, canConfigure = !!can?.openSettings, canManageTeam = !!can?.manageTeam;
+  const canViewTasks = !!can?.viewTasks, canViewAnalysis = !!can?.viewAnalysis, canViewCosting = !!can?.viewCosting, canViewTeam = !!can?.viewTeam;
   const requestedTab = useSearchParams().get("tab");
   const tabs: { id: Tab; label: string; visible: boolean }[] = [
     { id: "overview", label: "Overview", visible: true }, { id: "property", label: "Property details", visible: true },
@@ -46,46 +51,40 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
   const load = useCallback((signal?: AbortSignal) =>
-    fetch(`/api/properties/${encodeURIComponent(id)}`, { cache: "no-store", signal }).then(async response => {
+    request(`/api/properties/${encodeURIComponent(id)}`, { cache: "no-store", signal }).then(async response => {
       const result = await response.json() as ResponseData;
-      if (!response.ok || !result.property) throw new Error(result.error || "Could not load property.");
+      if (!response.ok || !result.property || !result.permissions) throw new Error(result.error || "Could not load property.");
       if (signal?.aborted) return;
       setDeal(result.property);
+      setCan(result.permissions);
       setEnrichment(result.enrichment || null);
-      if (canConfigure) {
+      if (result.permissions.openSettings) {
         const settings = await Promise.all([
-          fetch("/api/settings/rentcast", { cache: "no-store", signal }),
-          fetch("/api/settings/realie", { cache: "no-store", signal }),
+          request("/api/settings/rentcast", { cache: "no-store", signal }),
+          request("/api/settings/realie", { cache: "no-store", signal }),
         ]);
         const statuses = await Promise.all(settings.map(async response =>
           response.ok ? await response.json() as { configured: boolean } : { configured: false }
         ));
         if (!signal?.aborted) setKeyConfigured(statuses.some(status => status.configured));
       }
-    }), [id, canConfigure]);
+    }), [id, request]);
 
   const importData = useCallback(async () => {
     setRefreshing(true); setError("");
     try {
-      const response = await fetch(`/api/properties/${encodeURIComponent(id)}`, { method: "POST" });
+      const response = await request(`/api/properties/${encodeURIComponent(id)}`, { method: "POST" });
       const result = await response.json() as ResponseData;
       if (!response.ok) throw new Error(result.error || "Could not import property data.");
       await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not import property data."); }
     finally { setRefreshing(false); }
-  }, [id, load]);
+  }, [id, load, request]);
 
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal).then(() => {
-      if (controller.signal.aborted) return;
-      setLoading(false);
-      const url = new URL(window.location.href);
-      if (url.searchParams.get("import") === "1") {
-        url.searchParams.delete("import");
-        window.history.replaceState(null, "", `${url.pathname}${url.search}`);
-        if (canRefresh) void importData();
-      }
+      if (!controller.signal.aborted) setLoading(false);
     }).catch(reason => {
       if (!controller.signal.aborted) {
         setError(reason instanceof Error ? reason.message : "Could not load property.");
@@ -93,25 +92,40 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
       }
     });
     return () => controller.abort();
-  }, [load, importData, canRefresh]);
+  }, [load]);
+
+  // After the deal is edited, show the saved values.
+  const updatedAt = properties.find(property => property.id === id)?.updated_at;
+  const shownUpdate = useRef(updatedAt);
+  useEffect(() => {
+    const changed = shownUpdate.current !== undefined && shownUpdate.current !== updatedAt;
+    shownUpdate.current = updatedAt;
+    if (changed) load().catch(() => setError("Could not show the latest changes. Refresh the page."));
+  }, [updatedAt, load]);
+
+  // The lists keep their records while a project is open, so load them again on the way out.
+  const refreshLists = useEffectEvent(() => { void refresh(); });
+  useEffect(() => () => refreshLists(), []);
+
+  // Start from the latest numbers, because Analysis and Costing can change them while this page is open.
+  const editDeal = async () => {
+    const latest = (await refresh())?.find(property => property.id === id);
+    if (latest) openModal("properties", latest);
+  };
 
   if (loading) return <div className="detail-loading">Loading property details...</div>;
-  if (!deal) return <div className="detail-loading"><p>{error || "Property not found."}</p><Link href="/?view=properties">Back to properties</Link></div>;
+  if (!deal) return <div className="detail-loading"><p>{error || "Property not found."}</p><Link href={`${base}/projects`}>Back to projects</Link></div>;
   const profile = enrichment?.profile;
   const facts = profile?.property;
   const listing = profile?.listing;
   const valuation = profile?.valuation;
   const comps = profile?.comparables || [];
-  const editHref = `/?view=properties&editProperty=${encodeURIComponent(id)}&returnTo=${encodeURIComponent(`/projects/${id}`)}`;
 
-  return <div className="detail-page">
-    <header className="detail-topbar"><Link className="detail-brand" href="/"><span><Home size={19} /></span><strong>groundwork<span>.</span></strong></Link><nav><Link href="/?view=properties">Projects</Link><Link href="/?view=pipeline">Deal pipeline</Link>{canConfigure && <Link href="/?view=settings"><Settings2 size={16} /> Settings</Link>}<ThemeToggle /></nav></header>
-    <main className="detail-content">
-      <Link href="/?view=properties" className="detail-back">Back to projects</Link>
-      <section className="detail-hero"><div><div className="eyebrow"><span className="eyebrow-line" /> PROJECT</div><h1>{deal.address}<span className="period">.</span></h1><p><MapPin size={17} /> {deal.city}, {deal.state} {deal.zip || ""}</p><div className="detail-badges"><span className={`status-pill ${deal.stage.toLowerCase().replaceAll(" ", "-")}`}>{deal.stage}</span><span className="detail-type">{facts?.propertyType || deal.property_type}</span>{enrichment?.fetchedAt && <span className="detail-fetched">Data refreshed {date(enrichment.fetchedAt)}</span>}</div></div>{(canWrite || canRefresh) && <div className="detail-actions">{canWrite && <Link className="secondary-button" href={editHref}>Edit deal</Link>}{canRefresh && <button className="primary-button" onClick={() => { switchTab("property"); void importData(); }} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "spin" : ""} /> {refreshing ? "Importing..." : profile ? "Refresh data" : "Import property data"}</button>}</div>}</section>
+  return <>
+      <section className="detail-hero"><div><div className="eyebrow"><span className="eyebrow-line" /> PROJECT</div><h1>{deal.address}<span className="period">.</span></h1><p><MapPin size={17} /> {deal.city}, {deal.state} {deal.zip || ""}</p><div className="detail-badges"><span className={`status-pill ${deal.stage.toLowerCase().replaceAll(" ", "-")}`}>{deal.stage}</span><span className="detail-type">{facts?.propertyType || deal.property_type}</span>{enrichment?.fetchedAt && <span className="detail-fetched">Data refreshed {date(enrichment.fetchedAt)}</span>}</div></div>{(canWrite || canRefresh) && <div className="detail-actions">{canWrite && <button type="button" className="secondary-button" onClick={() => void editDeal()}>Edit deal</button>}{canRefresh && <button className="primary-button" onClick={() => { switchTab("property"); void importData(); }} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "spin" : ""} /> {refreshing ? "Importing..." : profile ? "Refresh data" : "Import property data"}</button>}</div>}</section>
 
-      {error && <div className="detail-alert error" role="alert">{error}{canConfigure && keyConfigured === false && <Link href="/?view=settings">Open Settings</Link>}</div>}
-      {canConfigure && keyConfigured === false && <div className="detail-alert info"><LockIcon /> <div><strong>Connect RentCast or Realie to import property data.</strong><span>Save an API key in Settings, then refresh this deal.</span></div><Link href="/?view=settings">Open Settings</Link></div>}
+      {error && <div className="detail-alert error" role="alert">{error}{canConfigure && keyConfigured === false && <Link href={`${base}/settings`}>Open Settings</Link>}</div>}
+      {canConfigure && keyConfigured === false && <div className="detail-alert info"><LockIcon /> <div><strong>Connect RentCast or Realie to import property data.</strong><span>Save an API key in Settings, then refresh this deal.</span></div><Link href={`${base}/settings`}>Open Settings</Link></div>}
       {enrichment?.message && <div className="detail-alert warning" role="status">{enrichment.message}</div>}
 
       <nav className="project-tabs" aria-label="Project sections">{tabs.filter(tab => tab.visible).map(tab => <button key={tab.id} type="button" aria-current={activeTab === tab.id ? "page" : undefined} className={activeTab === tab.id ? "active" : ""} onClick={() => switchTab(tab.id)}>{tab.label}</button>)}</nav>
@@ -143,16 +157,15 @@ export default function PropertyDetails({ id, canWrite, canRefresh, canViewTasks
 
       <section className="panel comps-panel"><div className="panel-heading"><div><div className="section-kicker">MARKET CONTEXT</div><h2>Comparable properties <span className="comps-count">{comps.length}</span></h2></div></div><p className="comps-intro">RentCast provides nearby sale listing comps. Realie adds recorded sale comps from county records. Each comp shows its source and listed or sale date.</p>{comps.length > 0 && <CompMap address={`${deal.address}, ${deal.city}, ${deal.state}`} location={profile?.location} comps={comps} />}{comps.length ? <div className="comps-grid">{comps.map((comp, index) => <CompCard key={`${comp.id}-${comp.priceLabel}-${index}`} comp={comp} number={index + 1} />)}</div> : <div className="comps-empty">{refreshing ? "Looking for comparable properties..." : canRefresh ? "No comps imported yet. Refresh property data to try again." : "No comparable properties are available yet."}</div>}{comps.length > 0 && comps.length < 3 && <p className="comps-limited">Only {comps.length} comps were available for this property. No additional matches were invented.</p>}</section>
       </>}
-      {activeTab === "tasks" && canViewTasks && <ProjectTasks projectId={id} canEdit={canEditTasks} canDelete={canManageTeam} />}
-      {activeTab === "analysis" && canViewAnalysis && <ProjectAnalysis projectId={id} canEdit={canEditAnalysis} canOpenCosting={canViewCosting} onCosting={() => switchTab("costing")} />}
-      {activeTab === "costing" && canViewCosting && <ProjectCosting projectId={id} canEdit={canEditCosting} />}
+      {activeTab === "tasks" && canViewTasks && <ProjectTasks projectId={id} canEdit={!!can?.editTasks} canDelete={canManageTeam} />}
+      {activeTab === "analysis" && canViewAnalysis && <ProjectAnalysis projectId={id} canEdit={!!can?.editAnalysis} canOpenCosting={canViewCosting} onCosting={() => switchTab("costing")} />}
+      {activeTab === "costing" && canViewCosting && <ProjectCosting projectId={id} canEdit={!!can?.editCosting} />}
       {activeTab === "team" && canViewTeam && <ProjectTeam projectId={id} canManage={canManageTeam} />}
-    </main>
-  </div>;
+  </>;
 }
 
 function LockIcon() { return <span className="detail-info-icon"><Settings2 size={20} /></span>; }
-function DetailStat({ icon: Icon, label, value, sub }: { icon: typeof Home; label: string; value: string; sub: string }) { return <div className="detail-stat"><span className="detail-stat-icon"><Icon size={20} /></span><span>{label}</span><strong>{value}</strong><small>{sub}</small></div>; }
+function DetailStat({ icon: Icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub: string }) { return <div className="detail-stat"><span className="detail-stat-icon"><Icon size={20} /></span><span>{label}</span><strong>{value}</strong><small>{sub}</small></div>; }
 function Info({ label, value, note }: { label: string; value?: string | number | null; note?: string }) { return <div className="detail-info"><span>{label}</span><strong>{value === null || value === undefined || value === "" ? "Not available" : value}</strong>{note && <small>{note}</small>}</div>; }
 function SourceTag({ available }: { available: boolean }) { return <span className={`source-tag ${available ? "available" : "missing"}`}>{available ? "Imported" : "Unavailable"}</span>; }
 function CompCard({ comp, number }: { comp: Comparable; number: number }) { return <article className="comp-card"><div className="comp-card-top"><span className="comp-kind">Comp {number} · {comp.priceLabel}</span><span className="comp-distance">{comp.distance != null ? `${comp.distance.toFixed(1)} mi away` : comp.status || ""}</span></div><h3>{comp.address}</h3><div className="comp-price">{dollars(comp.price)}</div><div className="comp-date"><CalendarDays size={13} /><span>{comp.priceLabel === "Recorded sale" ? "Sale date" : "Listed date"}: <strong>{comp.date ? date(comp.date) : "Unavailable"}</strong></span></div><div className="comp-facts"><span>{comp.bedrooms ?? "—"} bd</span><span>{comp.bathrooms ?? "—"} ba</span><span>{comp.squareFootage != null ? `${amount(comp.squareFootage)} sq ft` : "Size n/a"}</span></div><div className="comp-card-bottom"><span>{comp.source || "RentCast"}</span><span>{comp.propertyType || "Property type unavailable"}</span></div></article>; }

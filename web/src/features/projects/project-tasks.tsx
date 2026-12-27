@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Plus } from "lucide-react";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type Task = { id: string; title: string; description: string | null; status: "Open" | "Done"; created_at: string; updated_at: string };
 const empty = { title: "", description: "" };
 
 export default function ProjectTasks({ projectId, canEdit, canDelete }: { projectId: string; canEdit: boolean; canDelete: boolean }) {
+  const { request } = useWorkspace();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
@@ -14,12 +16,12 @@ export default function ProjectTasks({ projectId, canEdit, canDelete }: { projec
   const [loading, setLoading] = useState(true);
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/tasks`;
   const load = useCallback((signal?: AbortSignal) =>
-    fetch(endpoint, { cache: "no-store", signal }).then(async response => {
+    request(endpoint, { cache: "no-store", signal }).then(async response => {
       const data = await response.json() as { tasks?: Task[]; error?: string };
       if (!response.ok) throw new Error(data.error || "Could not load tasks.");
       if (signal?.aborted) return;
       setTasks(data.tasks || []); setLoading(false);
-    }), [endpoint]);
+    }), [endpoint, request]);
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal).catch(reason => {
@@ -33,7 +35,7 @@ export default function ProjectTasks({ projectId, canEdit, canDelete }: { projec
   const mutate = async (body: Record<string, unknown>) => {
     setBusy(true); setError("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await request(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await response.json() as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save task.");
       await load();

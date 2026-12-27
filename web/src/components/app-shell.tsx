@@ -27,6 +27,8 @@ export type Crumb = { label: string; href?: string };
 export type ShellUser = { name: string; detail: string };
 
 type Props = {
+  /** Where the logo goes. */
+  homeHref?: string;
   navLabel: string;
   nav: NavItem[];
   crumbs: Crumb[];
@@ -37,12 +39,12 @@ type Props = {
 };
 
 /** The frame around every signed-in page. Screens decide which links to pass; the server still checks every request. */
-export function AppShell({ navLabel, nav, crumbs, user, accountMenu, defaultOpen, children }: Props) {
+export function AppShell({ homeHref = "/", navLabel, nav, crumbs, user, accountMenu, defaultOpen, children }: Props) {
   return <TooltipProvider>
     <SidebarProvider defaultOpen={defaultOpen}>
       <Sidebar collapsible="icon">
         <SidebarHeader className="p-3 group-data-[collapsible=icon]:p-2">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden rounded-md" aria-label="Groundwork home">
+          <Link href={homeHref} className="flex items-center gap-2.5 overflow-hidden rounded-md" aria-label="Groundwork home">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><House className="size-4.5" /></span>
             <span className="text-lg font-bold tracking-tight text-white group-data-[collapsible=icon]:hidden">groundwork<span className="text-sidebar-ring">.</span></span>
           </Link>

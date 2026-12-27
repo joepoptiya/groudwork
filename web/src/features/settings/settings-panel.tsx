@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
+import { useWorkspace } from "../workspace/workspace-provider";
 
 type Status = { configured: boolean; lastFour: string | null; updatedAt: string | null; compCount: number; searchRadius: number };
 type RealieStatus = Pick<Status, "configured" | "lastFour" | "updatedAt">;
 
 export default function SettingsPanel() {
+  const { request } = useWorkspace();
   const [status, setStatus] = useState<Status | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [realieStatus, setRealieStatus] = useState<RealieStatus | null>(null);
@@ -21,23 +23,23 @@ export default function SettingsPanel() {
   const [realieError, setRealieError] = useState("");
 
   useEffect(() => {
-    void fetch("/api/settings/rentcast", { cache: "no-store" }).then(async response => {
+    void request("/api/settings/rentcast", { cache: "no-store" }).then(async response => {
       const result = await response.json() as Status & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not load settings.");
       setStatus(result);
       setCompCount(result.compCount); setSearchRadius(result.searchRadius);
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load settings."));
-    void fetch("/api/settings/realie", { cache: "no-store" }).then(async response => {
+    void request("/api/settings/realie", { cache: "no-store" }).then(async response => {
       const result = await response.json() as RealieStatus & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not load Realie settings.");
       setRealieStatus(result);
     }).catch(reason => setRealieError(reason instanceof Error ? reason.message : "Could not load Realie settings."));
-  }, []);
+  }, [request]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     try {
-      const response = await fetch("/api/settings/rentcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey, compCount, searchRadius }) });
+      const response = await request("/api/settings/rentcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey, compCount, searchRadius }) });
       const result = await response.json() as Status & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not save key.");
       setStatus(result); setApiKey(""); setMessage("RentCast settings saved. New deals will include RentCast property details and listing comps.");
@@ -49,7 +51,7 @@ export default function SettingsPanel() {
     if (!window.confirm("Remove your saved RentCast key? Existing property data will remain, but RentCast lookups will stop.")) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const response = await fetch("/api/settings/rentcast", { method: "DELETE" });
+      const response = await request("/api/settings/rentcast", { method: "DELETE" });
       const result = await response.json() as Status & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not remove key.");
       setStatus(result); setCompCount(result.compCount); setSearchRadius(result.searchRadius); setMessage("RentCast key removed.");
@@ -60,7 +62,7 @@ export default function SettingsPanel() {
   async function saveRealie(event: React.FormEvent) {
     event.preventDefault(); setRealieBusy(true); setRealieError(""); setRealieMessage("");
     try {
-      const response = await fetch("/api/settings/realie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: realieKey }) });
+      const response = await request("/api/settings/realie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: realieKey }) });
       const result = await response.json() as RealieStatus & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not save Realie key.");
       setRealieStatus(result); setRealieKey(""); setRealieMessage("Realie key saved. New deals will request its property record and recorded sale comps.");
@@ -72,7 +74,7 @@ export default function SettingsPanel() {
     if (!window.confirm("Remove your saved Realie key? Existing imported data will remain.")) return;
     setRealieBusy(true); setRealieError(""); setRealieMessage("");
     try {
-      const response = await fetch("/api/settings/realie", { method: "DELETE" });
+      const response = await request("/api/settings/realie", { method: "DELETE" });
       const result = await response.json() as RealieStatus & { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not remove Realie key.");
       setRealieStatus(result); setRealieMessage("Realie key removed.");
